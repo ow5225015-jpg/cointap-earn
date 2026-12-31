@@ -27,7 +27,7 @@ const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const BOT_USERNAME = process.env.BOT_USERNAME || 'CoinTapEarn11Bot';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const ADSGRAM_SECRET = process.env.ADSGRAM_SECRET || '';
-const ADSGRAM_BLOCK_ID = process.env.ADSGRAM_BLOCK_ID || '';
+const ADSGRAM_BLOCK_ID = process.env.ADSGRAM_BLOCK_ID || '69286'; // CoinTap Earn Rewarded (not secret)
 const ALLOW_DEV_AUTH = process.env.ALLOW_DEV_AUTH === '1';
 // Telegram channels users must join before entering the app (join-gate +
 // join tasks). Usernames without @; env-configurable in case they differ.
@@ -37,6 +37,7 @@ const CHANNELS = {
   main: { username: CHANNEL_MAIN, link: 'https://t.me/' + CHANNEL_MAIN },
   proof: { username: CHANNEL_PROOF, link: 'https://t.me/' + CHANNEL_PROOF },
 };
+const PUBLIC_URL = String(process.env.PUBLIC_URL || 'https://cointap-earn.onrender.com').replace(/\/+$/, '');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
 const PUBLIC_DIR = __dirname;
 
@@ -390,6 +391,65 @@ function normalizeNetwork(raw) {
   return null;
 }
 
+// ---------- Telegram bot webhook (/start welcome) ----------
+// Secret derived from the bot token: only Telegram (given it via setWebhook)
+// and this server know it. Never logged.
+const WEBHOOK_SECRET = BOT_TOKEN
+  ? crypto.createHmac('sha256', 'CoinTapWebhook').update(BOT_TOKEN).digest('hex').slice(0, 48)
+  : '';
+function tgApi(method, payload) {
+  if (!BOT_TOKEN) return Promise.resolve(null);
+  const body = JSON.stringify(payload || {});
+  return new Promise((resolve) => {
+    const req = https.request({
+      hostname: 'api.telegram.org', path: '/bot' + BOT_TOKEN + '/' + method,
+      method: 'POST', timeout: 8000,
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+    }, (resp) => {
+      let data = '';
+      resp.on('data', (c) => { data += c; if (data.length > 65536) req.destroy(); });
+      resp.on('end', () => { try { resolve(JSON.parse(data)); } catch (e) { resolve(null); } });
+    });
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
+    req.end(body);
+  });
+}
+async function sendWelcome(chatId, firstName) {
+  const safe = String(firstName || '').replace(/[<>&]/g, '');
+  const name = safe ? ', ' + safe : '';
+  const text =
+    '🪙 <b>Welcome to CoinTap Earn' + name + '!</b>\n\n' +
+    'Watch ads, earn coins and withdraw real USDT.\n\n' +
+    '📺 1 ad = 1 coin (up to 50 ads/day)\n' +
+    '💵 1000 coins = 1 USDT\n' +
+    '✅ Daily check-in: +4 coins\n' +
+    '👥 Invite friends: earn 10% of their earnings forever\n' +
+    '🏦 Withdraw USDT via TON, BEP20 or TRC20\n\n' +
+    'Tap <b>Open CoinTap Earn</b> below to start earning 👇';
+  return tgApi('sendMessage', {
+    chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: [
+      [{ text: '🪙 Open CoinTap Earn', web_app: { url: PUBLIC_URL } }],
+      [{ text: '📢 Official Channel', url: CHANNELS.main.link },
+       { text: '🧾 Payment Proof', url: CHANNELS.proof.link }],
+    ] },
+  });
+}
+async function setupBotWebhook() {
+  if (!BOT_TOKEN || ALLOW_DEV_AUTH) return;
+  const r = await tgApi('setWebhook', {
+    url: PUBLIC_URL + '/api/telegram-webhook',
+    secret_token: WEBHOOK_SECRET,
+    allowed_updates: ['message'],
+    drop_pending_updates: false,
+  });
+  console.log('  telegram webhook:', r && r.ok ? 'set' : 'FAILED ' + ((r && r.description) || 'no response'));
+  await tgApi('setMyCommands', { commands: [
+    { command: 'start', description: 'Open CoinTap Earn and start earning' },
+  ] });
+}
+
 // ---------- routes ----------
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -466,6 +526,25 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { withdraw: w });
       }
       return sendJson(res, 404, { error: 'unknown admin route' });
+    }
+
+    // Telegram webhook: /start (and any message) -> welcome + Open button.
+    if (pathname === '/api/telegram-webhook' && req.method === 'POST') {
+      const secret = String(req.headers['x-telegram-bot-api-secret-token'] || '');
+      if (!WEBHOOK_SECRET || !timingSafeEqualStr(secret, WEBHOOK_SECRET)) {
+        return sendJson(res, 401, { error: 'bad webhook secret' });
+      }
+      const update = await readBody(req);
+      const msg = update && update.message;
+      if (msg && msg.chat && msg.from && !msg.from.is_bot) {
+        const isNew = !db.users[String(msg.from.id)];
+        const u = getOrCreateUser(msg.from.id, msg.from);
+        const m = /^\/start(?:@\w+)?\s+(\S+)/.exec(String(msg.text || ''));
+        if (isNew && m) applyReferral(u, m[1]);
+        saveDb();
+        await sendWelcome(msg.chat.id, msg.from.first_name);
+      }
+      return sendJson(res, 200, { ok: true });
     }
 
     if (pathname.startsWith('/api/') && req.method === 'POST') {
@@ -602,6 +681,7 @@ server.listen(PORT, () => {
   console.log('  channels (join-gate): @' + CHANNEL_MAIN + ' + @' + CHANNEL_PROOF +
     ' (bot must be admin in both)');
   console.log('  data file:', DATA_FILE);
+  setupBotWebhook().catch((e) => console.error('webhook setup error:', e.message));
 });
 process.on('SIGTERM', () => { saveDbSync(); process.exit(0); });
 process.on('SIGINT', () => { saveDbSync(); process.exit(0); });
