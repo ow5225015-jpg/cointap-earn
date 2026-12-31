@@ -381,6 +381,7 @@ select option{background:#1c0a4e}
           <div class="proghead"><span>Progress to minimum withdraw</span><span id="wprog-label">0 / 1,000</span></div>
           <div class="prog"><i id="wprog"></i></div>
         </div>
+        <p class="muted" id="withdraw-unlock" style="margin:12px 0 0">Withdraw unlock: 0/10 active friends</p>
       </div>
       <div class="card">
         <div class="cardtitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16.5 15h.01"/></svg>Withdraw USDT</div>
@@ -464,6 +465,19 @@ select option{background:#1c0a4e}
 </div>
 
 <!-- BANNED -->
+<div class="overlay hidden" id="invite-gate">
+  <div class="sheet">
+    <h2>Invite 10 active friends to withdraw</h2>
+    <p>Active friend = joined both channels + watched 20 ads. You have <b id="invite-gate-count">0/10</b> active friends — <span id="invite-gate-remaining">10 more to go</span>.</p>
+    <div class="progwrap">
+      <div class="proghead"><span>Active friends</span><span id="invite-gate-label">0 / 10</span></div>
+      <div class="prog"><i id="invite-gate-prog"></i></div>
+    </div>
+    <button class="btn btn-main" id="invite-gate-invite" style="margin-top:18px">Invite friends</button>
+    <button class="btn" id="invite-gate-close" style="margin-top:10px">Close</button>
+  </div>
+</div>
+
 <div class="overlay hidden" id="banned">
   <div class="sheet">
     <h2>Account suspended</h2>
@@ -531,7 +545,7 @@ var VIP_THRESHOLDS=[0,1,2,3,5,8,12,18,25,35,50,70,95,125,165,215,280,360,450,550
 var MINING_COINS=[10,12,16,20,26,32,40,50,64,80,100,126,158,200,252,316,400,502,632,796,1000];
 var state={coins:0,adsToday:0,totalAds:0,friends:0,referralEarned:0,inviteLink:'https://t.me/CoinTapEarn11Bot',checkedInToday:false,
   joinedMain:false,joinedProof:false,claimedMain:false,claimedProof:false,
-  banned:false,vipLevel:0,activeFriends:0,nextVipFriends:1,miningCoins:10,minedToday:false,referralRate:0.10};
+  banned:false,vipLevel:0,activeFriends:0,withdrawInviteRequired:10,nextVipFriends:1,miningCoins:10,minedToday:false,referralRate:0.10};
 var gateSkipped=false;
 if(preview){state.joinedMain=true;state.joinedProof=true;state.claimedMain=true;state.claimedProof=true;
   state.minedToday=true;state.checkedInToday=true;state.coins+=58;} // join 40 + mining 10 + check-in 8
@@ -552,6 +566,8 @@ function render(){
   $('prog').style.width=Math.min(100,state.adsToday/MAXADS*100)+'%';
   $('wprog').style.width=Math.min(100,state.coins/1000*100)+'%';
   $('wprog-label').textContent=fmt(Math.min(state.coins,1000))+' / 1,000';
+  var wreq=state.withdrawInviteRequired||10,waf=state.activeFriends||0;
+  $('withdraw-unlock').textContent='Withdraw unlock: '+Math.min(waf,wreq)+'/'+wreq+' active friends'+(waf>=wreq?' \u2713':'');
   var full=state.adsToday>=MAXADS;
   $('watch').disabled=full;
   $('watch-label').textContent=full?'Daily limit reached — come back tomorrow':'Watch ad — earn 2 coins';
@@ -651,7 +667,7 @@ function applyUser(u){if(!u)return;state.coins=u.coins;state.adsToday=u.adsToday
   state.joinedMain=!!u.joinedMain;state.joinedProof=!!u.joinedProof;
   state.claimedMain=!!u.claimedMain;state.claimedProof=!!u.claimedProof;
   state.banned=!!u.banned;$('banned').classList.toggle('hidden',!state.banned);
-  state.vipLevel=u.vipLevel||0;state.activeFriends=u.activeFriends||0;
+  state.vipLevel=u.vipLevel||0;state.activeFriends=u.activeFriends||0;state.withdrawInviteRequired=u.withdrawInviteRequired||10;
   state.nextVipFriends=(u.nextVipFriends===undefined?1:u.nextVipFriends);
   state.miningCoins=u.miningCoins||MINING_COINS[state.vipLevel]||10;
   state.minedToday=!!u.minedToday;state.referralRate=u.referralRate||0.10;
@@ -675,6 +691,7 @@ fetch('/api/config').then(function(r){return r.json();}).then(function(c){
   if(c.channels)config.channels=c.channels;
   if(c.taskRewardCoins)config.taskRewardCoins=c.taskRewardCoins;
   config.adsgramBlockId=c.adsgramBlockId;config.botUsername=c.botUsername;
+  if(c.withdrawInviteRequired)state.withdrawInviteRequired=c.withdrawInviteRequired;
   renderTasks();
 }).catch(function(){}).then(refresh);
 
@@ -792,8 +809,21 @@ $('share').onclick=function(){
   if(tg&&tg.openTelegramLink){try{tg.openTelegramLink(shareUrl);return;}catch(e){}}
   window.open(shareUrl,'_blank');
 };
+function showInviteGate(af,req){
+  af=(af==null?(state.activeFriends||0):af);req=req||state.withdrawInviteRequired||10;
+  state.activeFriends=af;state.withdrawInviteRequired=req;
+  $('invite-gate-count').textContent=Math.min(af,req)+'/'+req;
+  $('invite-gate-label').textContent=Math.min(af,req)+' / '+req;
+  $('invite-gate-remaining').textContent=Math.max(0,req-af)+' more to go';
+  $('invite-gate-prog').style.width=Math.min(100,af/req*100)+'%';
+  $('invite-gate').classList.remove('hidden');render();
+}
+$('invite-gate-close').onclick=function(){$('invite-gate').classList.add('hidden');};
+$('invite-gate').onclick=function(e){if(e.target===this)this.classList.add('hidden');};
+$('invite-gate-invite').onclick=function(){$('invite-gate').classList.add('hidden');goPage('invite');};
 $('withdraw').onclick=function(){
   haptic();
+  if(state.coins>=1000&&(state.activeFriends||0)<(state.withdrawInviteRequired||10)){showInviteGate();return;}
   var network=$('net').value,address=$('addr').value.trim();
   var amount=parseInt($('amount').value,10);
   if(!apiMode){
@@ -809,6 +839,7 @@ $('withdraw').onclick=function(){
     $('withdraw').disabled=false;
     if(r.body.user)applyUser(r.body.user);
     if(r.body.withdraw)$('wmsg').innerHTML='Withdraw request sent: <b>'+r.body.withdraw.usdt+' USDT</b> via '+r.body.withdraw.network+'. Payout is processed after review.';
+    else if(r.body.error==='invite_required'){showInviteGate(r.body.activeFriends,r.body.required);}
     else if(r.body.error==='join_required'){$('wmsg').textContent='Join both Telegram channels first.';updateGate();}
     else $('wmsg').textContent=r.body.error||'Withdraw failed';
   }).catch(function(){$('withdraw').disabled=false;$('wmsg').textContent='Network error';});

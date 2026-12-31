@@ -54,6 +54,7 @@ const REFERRAL_RATE = 0.10;          // 10% of friend's earnings, forever
 const REFERRAL_BONUS_COINS = 100;     // when friend becomes ACTIVE (both channels + 20 ads)
 const REFERRAL_BONUS_ADS = 20;
 const WITHDRAW_MIN_COINS = 1000;     // = 1 USDT
+const WITHDRAW_INVITE_REQUIRED = 10; // active friends needed to unlock withdraw
 const JOIN_TASK_COINS = 20;          // per channel join task, once each
 const AD_COOLDOWN_MS = (parseFloat(process.env.AD_COOLDOWN_SECONDS || '25')) * 1000;
 const LEVEL_COOLDOWN_MS = 20 * 1000;
@@ -255,7 +256,7 @@ function publicUser(u, autoCredited) {
     adsToday: u.adsToday, maxAdsPerDay: MAX_ADS_PER_DAY, totalAds: u.totalAds,
     friends: u.friends, referralEarned: +u.referralEarned.toFixed(2),
     checkedInToday: u.lastCheckinDate === todayUTC(),
-    vipLevel: vip, activeFriends: af,
+    vipLevel: vip, activeFriends: af, withdrawInviteRequired: WITHDRAW_INVITE_REQUIRED,
     nextVipFriends: vip >= VIP_MAX ? null : VIP_THRESHOLDS[vip + 1],
     vipPoints: af, // compat alias = active friends
     nextVipPoints: vip >= VIP_MAX ? null : VIP_THRESHOLDS[vip + 1],
@@ -578,9 +579,11 @@ const server = http.createServer(async (req, res) => {
         adsgramBlockId: ADSGRAM_BLOCK_ID || null,
         channels: CHANNELS,
         taskRewardCoins: JOIN_TASK_COINS,
+        withdrawInviteRequired: WITHDRAW_INVITE_REQUIRED,
         rates: {
           maxAdsPerDay: MAX_ADS_PER_DAY, coinsPerAd: COINS_PER_AD,
           coinsPerUsdt: 1000, withdrawMinCoins: WITHDRAW_MIN_COINS,
+          withdrawInviteRequired: WITHDRAW_INVITE_REQUIRED,
           checkinCoins: CHECKIN_COINS, levelCoins: LEVEL_COINS,
           referralRate: REFERRAL_RATE, referralBonusCoins: REFERRAL_BONUS_COINS,
           joinTaskCoins: JOIN_TASK_COINS,
@@ -889,6 +892,10 @@ const server = http.createServer(async (req, res) => {
       }
       if (pathname === '/api/withdraw') {
         if (await enforceJoinGate(u, res)) return;
+        const afCount = activeFriends(u);
+        if (afCount < WITHDRAW_INVITE_REQUIRED) {
+          return sendJson(res, 403, { error: 'invite_required', activeFriends: afCount, required: WITHDRAW_INVITE_REQUIRED, user: publicUser(u) });
+        }
         const network = normalizeNetwork(body.network);
         const address = String(body.address || '').trim();
         const amount = body.coins != null ? Math.floor(Number(body.coins)) : u.coins;
