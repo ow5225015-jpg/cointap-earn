@@ -328,6 +328,14 @@ select option{background:#1c0a4e}
           <span class="tag">10% forever</span>
         </div>
       </div>
+
+      <div class="card">
+        <div class="row">
+          <div class="ic cyan-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 1 1-3.2-5.9L21 5l-1 3.4c.6 1.1 1 2.3 1 3.6z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></div>
+          <div class="grow"><div class="t">Need help?</div><div class="d">Message support @samiix on Telegram</div></div>
+          <button class="claimbtn" id="support-tasks">Support</button>
+        </div>
+      </div>
     </section>
 
     <!-- INVITE -->
@@ -400,6 +408,13 @@ select option{background:#1c0a4e}
           <button class="claimbtn" id="wallet-proof">View</button>
         </div>
       </div>
+      <div class="card">
+        <div class="row">
+          <div class="ic cyan-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 1 1-3.2-5.9L21 5l-1 3.4c.6 1.1 1 2.3 1 3.6z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></div>
+          <div class="grow"><div class="t">Need help?</div><div class="d">Message support @samiix on Telegram</div></div>
+          <button class="claimbtn" id="support-wallet">Support</button>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -448,6 +463,16 @@ select option{background:#1c0a4e}
   </div>
 </div>
 
+<!-- BANNED -->
+<div class="overlay hidden" id="banned">
+  <div class="sheet">
+    <h2>Account suspended</h2>
+    <p>Your CoinTap Earn account has been suspended, so earning and withdraws are paused.</p>
+    <p>Need help? Message support <b class="gold">@samiix</b> on Telegram.</p>
+    <button class="btn btn-main" id="support-banned">Message support @samiix</button>
+  </div>
+</div>
+
 <!-- AD -->
 <div class="overlay hidden" id="ad">
   <div class="sheet adbox">
@@ -474,6 +499,7 @@ select option{background:#1c0a4e}
       Open in Telegram to start earning
     </a>
     <p style="margin:16px 0 0;font-size:12px">Free to join · No deposit · Withdraw from 1 USDT</p>
+    <p style="margin:10px 0 0;font-size:13px">Need help? <a id="support-landing" href="https://t.me/samiix" target="_blank" rel="noopener" style="color:#3fd6ff;font-weight:800">Message support @samiix</a></p>
   </div>
 </div>
 
@@ -505,7 +531,7 @@ var VIP_THRESHOLDS=[0,1,2,3,5,8,12,18,25,35,50,70,95,125,165,215,280,360,450,550
 var MINING_COINS=[10,12,16,20,26,32,40,50,64,80,100,126,158,200,252,316,400,502,632,796,1000];
 var state={coins:0,adsToday:0,totalAds:0,friends:0,referralEarned:0,inviteLink:'https://t.me/CoinTapEarn11Bot',checkedInToday:false,
   joinedMain:false,joinedProof:false,claimedMain:false,claimedProof:false,
-  vipLevel:0,activeFriends:0,nextVipFriends:1,miningCoins:10,minedToday:false,referralRate:0.10};
+  banned:false,vipLevel:0,activeFriends:0,nextVipFriends:1,miningCoins:10,minedToday:false,referralRate:0.10};
 var gateSkipped=false;
 if(preview){state.joinedMain=true;state.joinedProof=true;state.claimedMain=true;state.claimedProof=true;
   state.minedToday=true;state.checkedInToday=true;state.coins+=58;} // join 40 + mining 10 + check-in 8
@@ -610,6 +636,11 @@ function openChannel(task){
   if(tg&&tg.openTelegramLink){try{tg.openTelegramLink(link);return;}catch(e){}}
   window.open(link,'_blank');
 }
+function openSupport(){
+  var link='https://t.me/samiix';
+  if(tg&&tg.openTelegramLink){try{tg.openTelegramLink(link);return;}catch(e){}}
+  window.open(link,'_blank');
+}
 var toastTimer=null;
 function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show');},2000);}
@@ -619,6 +650,7 @@ function applyUser(u){if(!u)return;state.coins=u.coins;state.adsToday=u.adsToday
   state.inviteLink=u.inviteLink;state.checkedInToday=u.checkedInToday;
   state.joinedMain=!!u.joinedMain;state.joinedProof=!!u.joinedProof;
   state.claimedMain=!!u.claimedMain;state.claimedProof=!!u.claimedProof;
+  state.banned=!!u.banned;$('banned').classList.toggle('hidden',!state.banned);
   state.vipLevel=u.vipLevel||0;state.activeFriends=u.activeFriends||0;
   state.nextVipFriends=(u.nextVipFriends===undefined?1:u.nextVipFriends);
   state.miningCoins=u.miningCoins||MINING_COINS[state.vipLevel]||10;
@@ -661,6 +693,9 @@ document.querySelectorAll('.navbtn').forEach(function(btn){
   btn.onclick=function(){haptic();goPage(btn.dataset.page);};});
 $('home-tasks').onclick=function(){goPage('tasks');};
 $('wallet-proof').onclick=function(){openChannel('proof');};
+$('support-wallet').onclick=openSupport;
+$('support-tasks').onclick=openSupport;
+$('support-banned').onclick=openSupport;
 
 function simulatedAd(done){
   $('ad').classList.remove('hidden');var n=3;$('adcount2').textContent=n;$('adbar').style.width='0%';
@@ -673,7 +708,8 @@ function claimAd(){
   if(!apiMode){state.adsToday++;state.coins+=PERAD;render();toast('+2 coins');return;}
   api('/api/ad-claim').then(function(r){
     if(r.body.user)applyUser(r.body.user);
-    if(r.body.error==='join_required'){state.joinedMain=false;updateGate();toast('Join both channels first');}
+    if(r.body.error==='banned')toast('Account suspended — message support @samiix');
+    else if(r.body.error==='join_required'){state.joinedMain=false;updateGate();toast('Join both channels first');}
     else if(r.body.credited)toast('+2 coins');
     else if(r.body.reason==='cooldown'){toast('Ad credited');refresh();}
     else if(r.body.reason==='daily_cap')toast('Daily limit reached');

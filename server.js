@@ -39,6 +39,8 @@ const CHANNELS = {
   main: { username: CHANNEL_MAIN, link: 'https://t.me/' + CHANNEL_MAIN },
   proof: { username: CHANNEL_PROOF, link: 'https://t.me/' + CHANNEL_PROOF },
 };
+const SUPPORT_USERNAME = 'samiix';
+const SUPPORT_LINK = 'https://t.me/' + SUPPORT_USERNAME;
 const PUBLIC_URL = String(process.env.PUBLIC_URL || 'https://cointap-earn.onrender.com').replace(/\/+$/, '');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
 const PUBLIC_DIR = __dirname;
@@ -152,7 +154,8 @@ function getOrCreateUser(id, profile) {
       activeBonusPaid: false, // +100 active-friend bonus already paid to referrer
       joinedMain: false, joinedProof: false,     // channel membership (join-gate)
       claimedMain: false, claimedProof: false,   // join-task rewards claimed
-      createdAt: nowISO(),
+      banned: false,
+      createdAt: nowISO(), lastSeenAt: nowISO(),
     };
     db.users[key] = u;
   } else if (profile) {
@@ -166,6 +169,8 @@ function getOrCreateUser(id, profile) {
   if (u.claimedProof === undefined) u.claimedProof = false;
   if (u.lastMiningDate === undefined) u.lastMiningDate = null;
   if (u.activeBonusPaid === undefined) u.activeBonusPaid = !!u.bonusPaid; // migrate old +20 flag
+  if (u.lastSeenAt === undefined) u.lastSeenAt = u.createdAt || null;
+  if (u.banned === undefined) u.banned = false;
   return u;
 }
 function resetDaily(u) {
@@ -210,6 +215,7 @@ function emptyAutoCredited() {
 // Join-task coins: credit +20 per channel as soon as membership is
 // confirmed, once ever per channel (claimed flags guard double credit).
 function autoCreditJoinTasks(u, auto) {
+  if (u.banned) return;
   if (u.joinedMain && !u.claimedMain) {
     u.claimedMain = true;
     creditCoins(u, JOIN_TASK_COINS, 'join_task_main', true);
@@ -224,7 +230,7 @@ function autoCreditJoinTasks(u, auto) {
 // Daily mining + check-in: auto-credit once per UTC day, only after the
 // join gate is passed (both channels joined) so nobody farms unjoined.
 function autoCreditDaily(u, auto) {
-  if (!gatePassed(u)) return;
+  if (u.banned || !gatePassed(u)) return;
   resetDaily(u);
   const t = todayUTC();
   if (u.lastCheckinDate !== t) {
@@ -256,6 +262,8 @@ function publicUser(u, autoCredited) {
     miningCoins: MINING_COINS_BY_VIP[vip],
     minedToday: u.lastMiningDate === todayUTC(),
     referralRate: +referralRateFor(u).toFixed(4),
+    banned: !!u.banned,
+    support: { username: SUPPORT_USERNAME, link: SUPPORT_LINK },
     joinedMain: !!u.joinedMain, joinedProof: !!u.joinedProof,
     claimedMain: !!u.claimedMain, claimedProof: !!u.claimedProof,
     channels: CHANNELS, taskRewardCoins: JOIN_TASK_COINS,
@@ -441,7 +449,9 @@ const MIME = {
   '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 };
 function serveStatic(req, res, pathname) {
-  let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  let rel = pathname === '/' ? 'index.html'
+    : pathname === '/admin' ? 'admin.html'
+    : pathname.replace(/^\/+/, '');
   const filePath = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end('forbidden'); }
   fs.readFile(filePath, (err, content) => {
@@ -513,7 +523,8 @@ async function sendWelcome(chatId, firstName) {
     '💵 1000 coins = 1 USDT\n' +
     '✅ Daily check-in: +8 coins\n' +
     '👥 Invite friends: earn 10% of their earnings forever + 100 coins per active friend\n' +
-    '🏦 Withdraw USDT via TON, BEP20 or TRC20\n\n' +
+    '🏦 Withdraw USDT via TON, BEP20 or TRC20\n' +
+    '🆘 Support: @' + SUPPORT_USERNAME + '\n\n' +
     'Tap <b>Open CoinTap Earn</b> below to start earning 👇';
   return tgApi('sendMessage', {
     chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true,
@@ -521,6 +532,7 @@ async function sendWelcome(chatId, firstName) {
       [{ text: '🪙 Open CoinTap Earn', web_app: { url: PUBLIC_URL } }],
       [{ text: '📢 Official Channel', url: CHANNELS.main.link },
        { text: '🧾 Payment Proof', url: CHANNELS.proof.link }],
+      [{ text: '🆘 Support @' + SUPPORT_USERNAME, url: SUPPORT_LINK }],
     ] },
   });
 }
@@ -562,6 +574,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/config' && req.method === 'GET') {
       return sendJson(res, 200, {
         botUsername: BOT_USERNAME,
+        support: { username: SUPPORT_USERNAME, link: SUPPORT_LINK },
         adsgramBlockId: ADSGRAM_BLOCK_ID || null,
         channels: CHANNELS,
         taskRewardCoins: JOIN_TASK_COINS,
@@ -591,6 +604,7 @@ const server = http.createServer(async (req, res) => {
       const userid = url.searchParams.get('userid');
       if (!userid || !/^\d+$/.test(userid)) return sendJson(res, 400, { error: 'bad userid' });
       const u = getOrCreateUser(userid);
+      if (u.banned) return sendJson(res, 403, { error: 'banned', credited: false, support: SUPPORT_LINK });
       if (!gatePassed(u)) await refreshJoins(u);
       if (!gatePassed(u)) {
         return sendJson(res, 403, { error: 'join_required', credited: false, channels: CHANNELS });
@@ -601,6 +615,113 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname.startsWith('/api/admin/')) {
       if (!requireAdmin(req, res)) return;
+      if (pathname === '/api/admin/users' && req.method === 'GET') {
+        const users = Object.values(db.users).map((u) => {
+          resetDaily(u);
+          return {
+            id: u.id, username: u.username || null, firstName: u.firstName || null,
+            coins: u.coins, usdt: +(u.coins / 1000).toFixed(4),
+            adsToday: u.adsToday, totalAds: u.totalAds,
+            friends: u.friends, activeFriends: activeFriends(u), vipLevel: vipLevel(u),
+            referralEarned: +Number(u.referralEarned || 0).toFixed(2),
+            referrerId: u.referrerId || null,
+            joinedMain: !!u.joinedMain, joinedProof: !!u.joinedProof, banned: !!u.banned,
+            createdAt: u.createdAt || null, lastSeenAt: u.lastSeenAt || null,
+          };
+        }).sort((a, b) => b.coins - a.coins);
+        return sendJson(res, 200, { users });
+      }
+      if (pathname === '/api/admin/stats' && req.method === 'GET') {
+        const users = Object.values(db.users);
+        return sendJson(res, 200, {
+          totalUsers: users.length,
+          totalCoins: users.reduce((a, u) => a + (u.coins || 0), 0),
+          totalAds: users.reduce((a, u) => a + (u.totalAds || 0), 0),
+          pendingWithdraws: db.withdraws.filter((w) => w.status === 'pending').length,
+          paidWithdraws: db.withdraws.filter((w) => w.status === 'paid').length,
+          rejectedWithdraws: db.withdraws.filter((w) => w.status === 'rejected').length,
+        });
+      }
+      const detM = /^\/api\/admin\/users\/([^/]+)\/detail$/.exec(pathname);
+      if (detM && req.method === 'GET') {
+        const target = db.users[decodeURIComponent(detM[1])];
+        if (!target) return sendJson(res, 404, { error: 'user not found' });
+        resetDaily(target);
+        const brief = (x) => x ? {
+          id: x.id, username: x.username || null, firstName: x.firstName || null,
+          coins: x.coins, usdt: +(x.coins / 1000).toFixed(4),
+          totalAds: x.totalAds || 0, banned: !!x.banned,
+        } : null;
+        const friends = Object.values(db.users)
+          .filter((f) => f.referrerId === target.id)
+          .map((f) => { resetDaily(f); return Object.assign(brief(f), {
+            adsToday: f.adsToday, joinedMain: !!f.joinedMain, joinedProof: !!f.joinedProof,
+            active: isActiveFriend(f), bonusPaid: !!f.activeBonusPaid,
+            createdAt: f.createdAt || null, lastSeenAt: f.lastSeenAt || null,
+          }); })
+          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+        const history = db.ledger.filter((l) => l.userId === target.id)
+          .slice().reverse(); // newest first, full history
+        const byType = {};
+        for (const l of history) {
+          if (!byType[l.reason]) byType[l.reason] = { type: l.reason, total: 0, count: 0 };
+          byType[l.reason].total += l.delta;
+          byType[l.reason].count += 1;
+        }
+        const vip = vipLevel(target);
+        return sendJson(res, 200, {
+          user: Object.assign(brief(target), {
+            adsToday: target.adsToday, maxAdsPerDay: MAX_ADS_PER_DAY,
+            friends: target.friends, activeFriends: activeFriends(target),
+            vipLevel: vip, nextVipFriends: vip >= VIP_MAX ? null : VIP_THRESHOLDS[vip + 1],
+            miningCoins: MINING_COINS_BY_VIP[vip],
+            minedToday: target.lastMiningDate === todayUTC(),
+            checkedInToday: target.lastCheckinDate === todayUTC(),
+            referralEarned: +Number(target.referralEarned || 0).toFixed(2),
+            referralRate: +referralRateFor(target).toFixed(4),
+            referrerId: target.referrerId || null,
+            joinedMain: !!target.joinedMain, joinedProof: !!target.joinedProof,
+            claimedMain: !!target.claimedMain, claimedProof: !!target.claimedProof,
+            createdAt: target.createdAt || null, lastSeenAt: target.lastSeenAt || null,
+          }),
+          referrer: brief(target.referrerId ? db.users[target.referrerId] : null),
+          friends,
+          rewardsByType: Object.values(byType).sort((a, b) => b.total - a.total),
+          ledger: history,
+          ledgerCount: history.length,
+          withdraws: db.withdraws.filter((w) => w.userId === target.id)
+            .slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
+        });
+      }
+      const adjM = /^\/api\/admin\/users\/([^/]+)\/adjust$/.exec(pathname);
+      if (adjM && req.method === 'POST') {
+        const body = await readBody(req);
+        const target = db.users[decodeURIComponent(adjM[1])];
+        if (!target) return sendJson(res, 404, { error: 'user not found' });
+        const amount = Number(body.amount);
+        if (!Number.isInteger(amount) || amount === 0) {
+          return sendJson(res, 400, { error: 'amount must be a non-zero integer number of coins' });
+        }
+        if (target.coins + amount < 0) {
+          return sendJson(res, 400, { error: 'insufficient balance: adjustment would make balance negative', coins: target.coins });
+        }
+        const reason = String(body.reason || '').trim().slice(0, 200);
+        target.coins += amount;
+        ledger(target.id, amount, 'admin_adjust', { reason });
+        saveDb();
+        return sendJson(res, 200, { user: publicUser(target), adjusted: amount, reason });
+      }
+      const banM = /^\/api\/admin\/users\/([^/]+)\/ban$/.exec(pathname);
+      if (banM && req.method === 'POST') {
+        const body = await readBody(req);
+        const target = db.users[decodeURIComponent(banM[1])];
+        if (!target) return sendJson(res, 404, { error: 'user not found' });
+        target.banned = body.banned === undefined ? !target.banned : !!body.banned;
+        ledger(target.id, 0, target.banned ? 'admin_ban' : 'admin_unban',
+          { reason: String(body.reason || '').trim().slice(0, 200) });
+        saveDb();
+        return sendJson(res, 200, { user: publicUser(target), banned: !!target.banned });
+      }
       if (pathname === '/api/admin/withdraws' && req.method === 'GET') {
         const status = url.searchParams.get('status');
         const list = db.withdraws.filter((w) => !status || w.status === status);
@@ -641,6 +762,7 @@ const server = http.createServer(async (req, res) => {
       if (msg && msg.chat && msg.from && !msg.from.is_bot) {
         const isNew = !db.users[String(msg.from.id)];
         const u = getOrCreateUser(msg.from.id, msg.from);
+        u.lastSeenAt = nowISO();
         const m = /^\/start(?:@\w+)?\s+(\S+)/.exec(String(msg.text || ''));
         if (isNew && m) applyReferral(u, m[1]);
         saveDb();
@@ -655,8 +777,19 @@ const server = http.createServer(async (req, res) => {
       if (auth.error) return sendJson(res, auth.status || 401, { error: auth.error });
       const isNew = !db.users[String(auth.profile.id)];
       const u = getOrCreateUser(auth.profile.id, auth.profile);
+      u.lastSeenAt = nowISO();
       if (isNew) applyReferral(u, auth.startParam);
 
+      // Banned users can still load /api/me (frontend shows suspended
+      // message) but every earning/withdraw endpoint is blocked.
+      if (u.banned && pathname !== '/api/me' && pathname !== '/api/join-check') {
+        return sendJson(res, 403, {
+          error: 'banned',
+          message: 'Your account is suspended. Need help? Message support @' + SUPPORT_USERNAME,
+          support: { username: SUPPORT_USERNAME, link: SUPPORT_LINK },
+          user: publicUser(u),
+        });
+      }
       if (pathname === '/api/me') {
         const st = await refreshJoins(u); // live membership + join auto-credit
         const autoCredited = st.autoCredited;

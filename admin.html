@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>CoinTap Earn — Admin</title>
+<style>
+  :root{
+    --bg:#140826; --bg2:#1e0b3a; --card:#241145; --card2:#2c1554;
+    --line:#3d2070; --text:#f4efff; --muted:#b9a8e0; --gold:#ffc93c;
+    --gold2:#ff9d2e; --pink:#ff4fa3; --cyan:#3fd6ff; --green:#3ddc97;
+    --red:#ff5c6c; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(900px 500px at 80% -10%,#3a1470 0,transparent 60%),
+               radial-gradient(700px 420px at -10% 10%,#2a0f57 0,transparent 55%),var(--bg);
+    color:var(--text);min-height:100vh}
+  a{color:var(--cyan)}
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 20px}
+  .logo{width:52px;height:52px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;
+    font-size:26px;font-weight:800;color:#3a2200;
+    background:radial-gradient(circle at 32% 30%,#ffe89a,var(--gold) 55%,var(--gold2));
+    box-shadow:0 0 0 3px #00000033,0 8px 24px #ffc93c44}
+  h1{font-size:24px;margin:0}
+  h1 .gold{color:var(--gold)}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .spacer{flex:1}
+  button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 16px;
+    font-weight:700;transition:transform .08s,opacity .15s}
+  button:active{transform:scale(.97)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#3a2200}
+  .btn-ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .btn-green{background:linear-gradient(135deg,#2ee6a8,#17b978);color:#04240f;padding:7px 13px}
+  .btn-red{background:linear-gradient(135deg,#ff7a88,var(--red));color:#2b0208;padding:7px 13px}
+  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px;box-shadow:0 12px 32px #00000055}
+  /* login */
+  #loginView{max-width:420px;margin:9vh auto 0}
+  #loginView h2{margin:0 0 6px;font-size:20px}
+  #loginView p{color:var(--muted);font-size:14px;line-height:1.5}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  input[type=password],input[type=search],select{width:100%;font:inherit;color:var(--text);
+    background:#170a30;border:1px solid var(--line);border-radius:10px;padding:11px 13px;outline:none}
+  input:focus,select:focus{border-color:var(--gold)}
+  #loginView button{width:100%;margin-top:16px;padding:12px}
+  .err{display:none;margin-top:14px;background:#4a1020;border:1px solid #8a2438;color:#ffd7dc;
+    border-radius:10px;padding:10px 13px;font-size:14px}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+  .stat{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
+    border-radius:var(--radius);padding:16px}
+  .stat .n{font-size:30px;font-weight:800;line-height:1.1}
+  .stat .l{color:var(--muted);font-size:13px;margin-top:4px}
+  .stat.gold .n{color:var(--gold)} .stat.cyan .n{color:var(--cyan)}
+  .stat.pink .n{color:var(--pink)} .stat.green .n{color:var(--green)}
+  /* tables */
+  section{margin-bottom:18px}
+  .sec-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .sec-head h2{font-size:18px;margin:0}
+  .sec-head .count{color:var(--muted);font-size:13px}
+  .sec-head input[type=search]{width:240px;margin-left:auto}
+  .sec-head select{width:auto}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);
+    background:linear-gradient(180deg,var(--card2),var(--card))}
+  table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+  th,td{text-align:left;padding:11px 13px;border-bottom:1px solid #ffffff14;white-space:nowrap}
+  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;
+    background:#00000030;position:sticky;top:0}
+  tr:last-child td{border-bottom:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  .muted{color:var(--muted)} .gold{color:var(--gold);font-weight:700}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+  .b-pending{background:#4a3803;color:var(--gold)} .b-paid{background:#063d27;color:var(--green)}
+  .b-rejected{background:#4a1020;color:#ff9aa6} .b-vip{background:#3a1470;color:#d9c6ff}
+  .b-banned{background:#4a1020;color:#ff9aa6}
+  .btn-small{padding:7px 11px;font-size:13px}
+  .addr{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+  .empty{padding:28px;text-align:center;color:var(--muted)}
+  .actions{display:flex;gap:8px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);
+    background:#0d2b1c;border:1px solid var(--green);color:#d8ffef;border-radius:12px;
+    padding:12px 18px;font-weight:700;transition:transform .25s;z-index:50;max-width:92vw;text-align:center}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  #toast.bad{background:#3d0d18;border-color:var(--red);color:#ffd7dc}
+  .hidden{display:none!important}
+  /* detail modal */
+  #detailModal{position:fixed;inset:0;background:#0a0418cc;z-index:60;overflow-y:auto;padding:18px 12px}
+  .modal-box{max-width:980px;margin:0 auto;background:linear-gradient(180deg,var(--card2),var(--card));
+    border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 24px 60px #000a}
+  .modal-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  .modal-head h2{margin:0;font-size:21px}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+  .kv div{background:#170a30;border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .kv .l{color:var(--muted);font-size:12px}
+  .kv .v{font-weight:800;font-size:17px;margin-top:2px}
+  .modal-box h3{margin:22px 0 10px;font-size:16px}
+  .modal-box table{min-width:560px}
+  .pos{color:var(--green);font-weight:700}.neg{color:#ff9aa6;font-weight:700}
+  @media(max-width:640px){.sec-head input[type=search]{width:100%;margin-left:0}h1{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">C</div>
+    <div>
+      <h1>CoinTap <span class="gold">Earn</span> · Admin</h1>
+      <div class="sub">Users, balances &amp; withdraw requests</div>
+    </div>
+    <div class="spacer"></div>
+    <button id="refreshBtn" class="btn-gold hidden">↻ Refresh</button>
+    <button id="logoutBtn" class="btn-ghost hidden">Log out</button>
+  </header>
+
+  <!-- LOGIN -->
+  <div id="loginView" class="card">
+    <h2>🔐 Admin login</h2>
+    <p>Paste your <b>ADMIN_TOKEN</b>. It is kept only in this browser tab
+       (sessionStorage) and sent as a header to the admin API — never stored on the server.</p>
+    <label for="tokenInput">Admin token</label>
+    <input id="tokenInput" type="password" autocomplete="off" placeholder="Paste ADMIN_TOKEN">
+    <button id="loginBtn" class="btn-gold">Open dashboard</button>
+    <div id="loginErr" class="err"></div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashView" class="hidden">
+    <div class="stats">
+      <div class="stat cyan"><div class="n" id="stUsers">–</div><div class="l">👥 Total users</div></div>
+      <div class="stat gold"><div class="n" id="stCoins">–</div><div class="l">🪙 Coins in balances</div></div>
+      <div class="stat pink"><div class="n" id="stPending">–</div><div class="l">⏳ Pending withdraws</div></div>
+      <div class="stat green"><div class="n" id="stAds">–</div><div class="l">📺 Total ads watched</div></div>
+    </div>
+
+    <section>
+      <div class="sec-head">
+        <h2>💸 Withdraw requests</h2><span class="count" id="wdCount"></span>
+        <select id="wdFilter" aria-label="Filter withdraws by status">
+          <option value="">All statuses</option>
+          <option value="pending" selected>Pending</option>
+          <option value="paid">Paid</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr>
+          <th>Requested</th><th>User</th><th class="num">Amount</th><th>Network</th>
+          <th>Address</th><th>Status</th><th>Action</th>
+        </tr></thead>
+        <tbody id="wdBody"></tbody>
+      </table><div class="empty hidden" id="wdEmpty">No withdraw requests here yet.</div></div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <h2>👥 Users</h2><span class="count" id="userCount"></span>
+        <input id="searchInput" type="search" placeholder="Search id, name or @username…">
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr>
+          <th>User</th><th class="num">Coins</th><th class="num">Ads total</th>
+          <th class="num">Ads today</th><th class="num">Friends</th><th class="num">Active</th>
+          <th>VIP</th><th>Joined</th><th>Last seen</th><th>Action</th>
+        </tr></thead>
+        <tbody id="userBody"></tbody>
+      </table><div class="empty hidden" id="userEmpty">No users match.</div></div>
+    </section>
+    <p class="muted" style="font-size:13px">Approve/Paid only after you have actually sent the USDT.
+      Reject refunds the coins to the user automatically.</p>
+  </div>
+</div>
+<div id="detailModal" class="hidden"><div class="modal-box">
+  <div class="modal-head"><div id="detailTitle"></div><div class="spacer"></div>
+  <button id="detailClose" class="btn-ghost">✕ Close</button></div>
+  <div id="detailBody"><p class="muted">Loading…</p></div>
+</div></div>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+var TOKEN_KEY = 'cointap_admin_token';
+var state = { users: [], withdraws: [], stats: null };
+
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function fmt(n){ return Number(n || 0).toLocaleString('en-US'); }
+function fmtDate(iso){
+  if (!iso) return '—';
+  var d = new Date(iso);
+  if (isNaN(d)) return esc(iso);
+  return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) +
+    ' ' + d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+}
+var toastTimer = null;
+function toast(msg, bad){
+  var t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.className = ''; }, 3600);
+}
+function token(){ return sessionStorage.getItem(TOKEN_KEY) || ''; }
+
+function api(path, opts){
+  opts = opts || {};
+  opts.headers = Object.assign({ 'x-admin-token': token() }, opts.headers || {});
+  if (opts.body) opts.headers['Content-Type'] = 'application/json';
+  return fetch(path, opts).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){
+      if (!r.ok) {
+        var e = new Error(j.error || ('HTTP ' + r.status));
+        e.status = r.status;
+        throw e;
+      }
+      return j;
+    });
+  });
+}
+
+function showLogin(msg){
+  $('dashView').classList.add('hidden');
+  $('refreshBtn').classList.add('hidden');
+  $('logoutBtn').classList.add('hidden');
+  $('loginView').classList.remove('hidden');
+  if (msg) { $('loginErr').textContent = msg; $('loginErr').style.display = 'block'; }
+  else $('loginErr').style.display = 'none';
+}
+function showDash(){
+  $('loginView').classList.add('hidden');
+  $('dashView').classList.remove('hidden');
+  $('refreshBtn').classList.remove('hidden');
+  $('logoutBtn').classList.remove('hidden');
+}
+
+function renderStats(){
+  var s = state.stats || {};
+  var users = state.users;
+  $('stUsers').textContent = fmt(s.totalUsers != null ? s.totalUsers : users.length);
+  $('stCoins').textContent = fmt(s.totalCoins != null ? s.totalCoins :
+    users.reduce(function(a,u){ return a + (u.coins||0); }, 0));
+  $('stPending').textContent = fmt(s.pendingWithdraws != null ? s.pendingWithdraws :
+    state.withdraws.filter(function(w){ return w.status === 'pending'; }).length);
+  $('stAds').textContent = fmt(s.totalAds != null ? s.totalAds :
+    users.reduce(function(a,u){ return a + (u.totalAds||0); }, 0));
+}
+
+function userLabel(u){
+  var name = u.firstName || '—';
+  var un = u.username ? ' <span class="muted">@' + esc(u.username) + '</span>' : '';
+  return '<b>' + esc(name) + '</b>' + un +
+    '<br><span class="mono muted">' + esc(u.id) + '</span>';
+}
+function renderUsers(){
+  var q = $('searchInput').value.trim().toLowerCase();
+  var rows = state.users.filter(function(u){
+    if (!q) return true;
+    return String(u.id).indexOf(q) !== -1 ||
+      String(u.username || '').toLowerCase().indexOf(q) !== -1 ||
+      String(u.firstName || '').toLowerCase().indexOf(q) !== -1;
+  });
+  $('userCount').textContent = rows.length + ' of ' + state.users.length;
+  $('userEmpty').classList.toggle('hidden', rows.length > 0);
+  $('userBody').innerHTML = rows.map(function(u){
+    return '<tr><td>' + userLabel(u) + '</td>' +
+      '<td class="num gold">' + fmt(u.coins) + '<br><span class="muted">' +
+        Number(u.usdt != null ? u.usdt : (u.coins||0)/1000).toFixed(4) + ' USDT</span></td>' +
+      '<td class="num">' + fmt(u.totalAds) + '</td>' +
+      '<td class="num">' + fmt(u.adsToday) + '</td>' +
+      '<td class="num">' + fmt(u.friends) + '</td>' +
+      '<td class="num">' + fmt(u.activeFriends) + '</td>' +
+      '<td><span class="badge b-vip">VIP ' + fmt(u.vipLevel) + '</span>' +
+        (u.banned ? ' <span class="badge b-banned">BANNED</span>' : '') + '</td>' +
+      '<td class="muted">' + fmtDate(u.createdAt) + '</td>' +
+      '<td class="muted">' + fmtDate(u.lastSeenAt) + '</td>' +
+      '<td><div class="actions">' +
+        '<button class="btn-ghost btn-small" data-view="' + esc(u.id) + '">👁 View</button>' +
+        '<button class="btn-gold btn-small" data-adjust="' + esc(u.id) + '">± Adjust</button>' +
+        '<button class="' + (u.banned ? 'btn-green' : 'btn-red') + ' btn-small" data-ban="' + esc(u.id) + '">' +
+          (u.banned ? 'Unban' : 'Ban') + '</button>' +
+      '</div></td></tr>';
+  }).join('');
+}
+
+function renderWithdraws(){
+  var rows = state.withdraws.slice().sort(function(a,b){
+    return String(b.createdAt||'').localeCompare(String(a.createdAt||''));
+  });
+  $('wdCount').textContent = rows.length + ' shown';
+  $('wdEmpty').classList.toggle('hidden', rows.length > 0);
+  var byId = {};
+  state.users.forEach(function(u){ byId[u.id] = u; });
+  $('wdBody').innerHTML = rows.map(function(w){
+    var u = byId[w.userId];
+    var who = u ? userLabel(u) : '<span class="mono">' + esc(w.userId) + '</span>';
+    var action = w.status === 'pending'
+      ? '<div class="actions">' +
+          '<button class="btn-green" data-act="paid" data-id="' + esc(w.id) + '">✓ Paid</button>' +
+          '<button class="btn-red" data-act="rejected" data-id="' + esc(w.id) + '">✕ Reject</button>' +
+        '</div>'
+      : '<span class="muted">' + fmtDate(w.resolvedAt) + '</span>';
+    return '<tr><td class="muted">' + fmtDate(w.createdAt) + '</td>' +
+      '<td>' + who + '</td>' +
+      '<td class="num gold">' + fmt(w.coins) + ' coins<br><span class="muted">' +
+        Number(w.usdt != null ? w.usdt : (w.coins||0)/1000).toFixed(4) + ' USDT</span></td>' +
+      '<td><b>' + esc(w.network) + '</b></td>' +
+      '<td class="mono addr" title="' + esc(w.address) + '">' + esc(w.address) +
+        ' <button class="btn-ghost" style="padding:2px 8px" data-copy="' + esc(w.address) +
+        '" title="Copy address">⧉</button></td>' +
+      '<td><span class="badge b-' + esc(w.status) + '">' + esc(w.status) + '</span></td>' +
+      '<td>' + action + '</td></tr>';
+  }).join('');
+}
+
+function renderAll(){ renderStats(); renderWithdraws(); renderUsers(); }
+
+function load(){
+  var status = $('wdFilter').value;
+  var wdPath = '/api/admin/withdraws' + (status ? '?status=' + encodeURIComponent(status) : '');
+  // Stats + full withdraw list for the pending count, filtered list for the table.
+  return Promise.all([
+    api('/api/admin/users'),
+    api(wdPath),
+    api('/api/admin/stats').catch(function(){ return null; }),
+  ]).then(function(res){
+    state.users = res[0].users || [];
+    state.withdraws = res[1].withdraws || [];
+    state.stats = res[2];
+    showDash();
+    renderAll();
+  }).catch(function(e){
+    if (e.status === 401) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      showLogin('Wrong admin token. Paste the ADMIN_TOKEN from Render and try again.');
+    } else if (e.status === 503) {
+      showLogin('ADMIN_TOKEN is not configured on the server yet. Add it in Render → Environment.');
+    } else {
+      toast('Load failed: ' + e.message, true);
+      if (!token()) showLogin();
+    }
+    throw e;
+  });
+}
+
+$('loginBtn').addEventListener('click', function(){
+  var v = $('tokenInput').value.trim();
+  if (!v) { showLogin('Paste your ADMIN_TOKEN first.'); return; }
+  sessionStorage.setItem(TOKEN_KEY, v);
+  $('tokenInput').value = '';
+  $('loginBtn').disabled = true;
+  load().then(function(){ toast('Welcome back 👋'); })
+    .catch(function(){})
+    .then(function(){ $('loginBtn').disabled = false; });
+});
+$('tokenInput').addEventListener('keydown', function(e){
+  if (e.key === 'Enter') $('loginBtn').click();
+});
+$('logoutBtn').addEventListener('click', function(){
+  sessionStorage.removeItem(TOKEN_KEY);
+  state = { users: [], withdraws: [], stats: null };
+  showLogin();
+});
+$('refreshBtn').addEventListener('click', function(){
+  $('refreshBtn').disabled = true;
+  load().then(function(){ toast('Refreshed ✓'); })
+    .catch(function(){})
+    .then(function(){ $('refreshBtn').disabled = false; });
+});
+$('searchInput').addEventListener('input', renderUsers);
+$('wdFilter').addEventListener('change', function(){ load().catch(function(){}); });
+
+function metaText(m){
+  if (!m) return '';
+  var parts = [];
+  if (m.reason) parts.push(m.reason);
+  Object.keys(m).forEach(function(k){
+    if (k !== 'reason') parts.push(k + ': ' + m[k]);
+  });
+  return parts.join(' · ');
+}
+function openDetail(uid){
+  $('detailModal').classList.remove('hidden');
+  $('detailTitle').innerHTML = '<h2>User detail</h2>';
+  $('detailBody').innerHTML = '<p class="muted">Loading…</p>';
+  api('/api/admin/users/' + encodeURIComponent(uid) + '/detail').then(function(d){
+    var u = d.user || {};
+    $('detailTitle').innerHTML = '<h2>' + esc(u.firstName || 'User') +
+      (u.username ? ' <span class="muted">@' + esc(u.username) + '</span>' : '') +
+      (u.banned ? ' <span class="badge b-banned">BANNED</span>' : '') + '</h2>' +
+      '<div class="sub mono">ID ' + esc(u.id) + ' · joined ' + fmtDate(u.createdAt) +
+      ' · last seen ' + fmtDate(u.lastSeenAt) + '</div>';
+    function kv(l, v){ return '<div><div class="l">' + l + '</div><div class="v">' + v + '</div></div>'; }
+    var html = '<div class="kv">' +
+      kv('Balance', fmt(u.coins) + ' coins<br><span class="muted" style="font-size:13px">' +
+        Number(u.usdt || 0).toFixed(4) + ' USDT</span>') +
+      kv('Ads watched', fmt(u.totalAds) + ' total<br><span class="muted" style="font-size:13px">' +
+        fmt(u.adsToday) + ' / ' + fmt(u.maxAdsPerDay) + ' today</span>') +
+      kv('VIP / mining', 'VIP ' + fmt(u.vipLevel) + '<br><span class="muted" style="font-size:13px">' +
+        fmt(u.miningCoins) + ' coins/day · mined today: ' + (u.minedToday ? 'yes' : 'no') + '</span>') +
+      kv('Friends', fmt(u.friends) + ' invited<br><span class="muted" style="font-size:13px">' +
+        fmt(u.activeFriends) + ' active' +
+        (u.nextVipFriends != null ? ' · next VIP at ' + fmt(u.nextVipFriends) : ' · max VIP') + '</span>') +
+      kv('Referral earned', fmt(u.referralEarned) + ' coins<br><span class="muted" style="font-size:13px">rate ' +
+        Math.round((u.referralRate || 0.1) * 10000) / 100 + '%</span>') +
+      kv('Channels', 'Main: ' + (u.joinedMain ? 'joined ✓' : 'not joined') +
+        '<br><span class="muted" style="font-size:13px">Proof: ' +
+        (u.joinedProof ? 'joined ✓' : 'not joined') + ' · check-in today: ' +
+        (u.checkedInToday ? 'yes' : 'no') + '</span>') +
+      '</div>';
+    html += '<h3>Invited by</h3>' + (d.referrer
+      ? '<p>' + userLabel(d.referrer) + ' — ' + fmt(d.referrer.coins) + ' coins, ' +
+        fmt(d.referrer.totalAds) + ' ads</p>'
+      : '<p class="muted">Nobody (joined directly)</p>');
+    html += '<h3>Invited friends (' + (d.friends || []).length + ')</h3>';
+    if ((d.friends || []).length) {
+      html += '<div class="tbl-wrap"><table><thead><tr><th>Friend</th><th class="num">Coins</th>' +
+        '<th class="num">Ads</th><th>Channels</th><th>Active</th><th>Bonus paid</th><th>Joined</th></tr></thead><tbody>' +
+        d.friends.map(function(f){
+          return '<tr><td>' + userLabel(f) + (f.banned ? ' <span class="badge b-banned">BANNED</span>' : '') + '</td>' +
+            '<td class="num gold">' + fmt(f.coins) + '</td>' +
+            '<td class="num">' + fmt(f.totalAds) + '<br><span class="muted">' + fmt(f.adsToday) + ' today</span></td>' +
+            '<td>' + (f.joinedMain ? 'Main ✓' : 'Main ✕') + ' · ' + (f.joinedProof ? 'Proof ✓' : 'Proof ✕') + '</td>' +
+            '<td>' + (f.active ? '<span class="pos">Active ✓</span>' : '<span class="muted">Not yet</span>') + '</td>' +
+            '<td>' + (f.bonusPaid ? 'Yes (+100)' : 'No') + '</td>' +
+            '<td class="muted">' + fmtDate(f.createdAt) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    } else html += '<p class="muted">No invited friends yet.</p>';
+    html += '<h3>Rewards by type</h3>';
+    if ((d.rewardsByType || []).length) {
+      html += '<div class="tbl-wrap"><table><thead><tr><th>Type</th><th class="num">Times</th>' +
+        '<th class="num">Total coins</th></tr></thead><tbody>' +
+        d.rewardsByType.map(function(r){
+          return '<tr><td><b>' + esc(r.type) + '</b></td><td class="num">' + fmt(r.count) + '</td>' +
+            '<td class="num ' + (r.total >= 0 ? 'pos' : 'neg') + '">' +
+            (r.total > 0 ? '+' : '') + fmt(r.total) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    } else html += '<p class="muted">No coin history yet.</p>';
+    html += '<h3>Full history (' + fmt(d.ledgerCount) + ' entries, newest first)</h3>';
+    if ((d.ledger || []).length) {
+      html += '<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Type</th>' +
+        '<th class="num">Amount</th><th>Reason / details</th></tr></thead><tbody>' +
+        d.ledger.map(function(l){
+          return '<tr><td class="muted">' + fmtDate(l.createdAt) + '</td>' +
+            '<td><b>' + esc(l.reason) + '</b></td>' +
+            '<td class="num ' + (l.delta >= 0 ? 'pos' : 'neg') + '">' +
+              (l.delta > 0 ? '+' : '') + fmt(l.delta) + '</td>' +
+            '<td class="muted">' + esc(metaText(l.meta)) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    } else html += '<p class="muted">No history yet.</p>';
+    html += '<h3>Withdraw history (' + (d.withdraws || []).length + ')</h3>';
+    if ((d.withdraws || []).length) {
+      html += '<div class="tbl-wrap"><table><thead><tr><th>Requested</th><th class="num">Amount</th>' +
+        '<th>Network</th><th>Address</th><th>Status</th><th>Resolved</th></tr></thead><tbody>' +
+        d.withdraws.map(function(w){
+          return '<tr><td class="muted">' + fmtDate(w.createdAt) + '</td>' +
+            '<td class="num gold">' + fmt(w.coins) + ' coins<br><span class="muted">' +
+              Number(w.usdt || 0).toFixed(4) + ' USDT</span></td>' +
+            '<td><b>' + esc(w.network) + '</b></td>' +
+            '<td class="mono addr" title="' + esc(w.address) + '">' + esc(w.address) + '</td>' +
+            '<td><span class="badge b-' + esc(w.status) + '">' + esc(w.status) + '</span></td>' +
+            '<td class="muted">' + fmtDate(w.resolvedAt) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    } else html += '<p class="muted">No withdraw requests yet.</p>';
+    $('detailBody').innerHTML = html;
+  }).catch(function(e){
+    $('detailBody').innerHTML = '<p class="muted">Failed to load: ' + esc(e.message) + '</p>';
+  });
+}
+$('detailClose').addEventListener('click', function(){
+  $('detailModal').classList.add('hidden');
+});
+$('detailModal').addEventListener('click', function(e){
+  if (e.target === this) this.classList.add('hidden');
+});
+
+$('userBody').addEventListener('click', function(e){
+  var viewBtn = e.target.closest('[data-view]');
+  if (viewBtn) { openDetail(viewBtn.getAttribute('data-view')); return; }
+  var adjBtn = e.target.closest('[data-adjust]');
+  var banBtn = e.target.closest('[data-ban]');
+  if (adjBtn) {
+    var uid = adjBtn.getAttribute('data-adjust');
+    var u = state.users.filter(function(x){ return String(x.id) === String(uid); })[0];
+    var amtStr = window.prompt('Adjust balance for ' + (u ? (u.firstName || u.id) : uid) +
+      ' (current: ' + fmt(u ? u.coins : 0) + ' coins).\n\n' +
+      'Enter coins to add or remove, e.g. 500 or -200:', '');
+    if (amtStr === null) return;
+    var amount = Number(String(amtStr).trim());
+    if (!Number.isInteger(amount) || amount === 0) {
+      toast('Enter a non-zero whole number of coins', true); return;
+    }
+    var reason = window.prompt('Reason (saved in the ledger):', '');
+    if (reason === null) return;
+    adjBtn.disabled = true;
+    api('/api/admin/users/' + encodeURIComponent(uid) + '/adjust', {
+      method: 'POST', body: JSON.stringify({ amount: amount, reason: reason }),
+    }).then(function(r){
+      toast('Balance adjusted ' + (amount > 0 ? '+' : '') + fmt(amount) +
+        ' → ' + fmt(r.user && r.user.coins) + ' coins ✓');
+      return load();
+    }).catch(function(err){
+      toast('Adjust failed: ' + err.message, true);
+      adjBtn.disabled = false;
+    });
+    return;
+  }
+  if (banBtn) {
+    var bid = banBtn.getAttribute('data-ban');
+    var bu = state.users.filter(function(x){ return String(x.id) === String(bid); })[0];
+    var banned = !(bu && bu.banned);
+    var msg = banned
+      ? 'Ban this user?\n\nThey will be blocked from earning and withdrawing until unbanned.'
+      : 'Unban this user?\n\nThey will be able to earn and withdraw again.';
+    if (!window.confirm(msg)) return;
+    banBtn.disabled = true;
+    api('/api/admin/users/' + encodeURIComponent(bid) + '/ban', {
+      method: 'POST', body: JSON.stringify({ banned: banned }),
+    }).then(function(){
+      toast(banned ? 'User banned ✓' : 'User unbanned ✓');
+      return load();
+    }).catch(function(err){
+      toast('Failed: ' + err.message, true);
+      banBtn.disabled = false;
+    });
+  }
+});
+
+$('wdBody').addEventListener('click', function(e){
+  var copyBtn = e.target.closest('[data-copy]');
+  if (copyBtn) {
+    var addr = copyBtn.getAttribute('data-copy');
+    if (navigator.clipboard) navigator.clipboard.writeText(addr)
+      .then(function(){ toast('Address copied ✓'); })
+      .catch(function(){ toast('Copy failed — long-press the address', true); });
+    return;
+  }
+  var btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  var id = btn.getAttribute('data-id');
+  var status = btn.getAttribute('data-act');
+  var w = state.withdraws.filter(function(x){ return x.id === id; })[0];
+  var msg = status === 'paid'
+    ? 'Mark as PAID?\n\n' + (w ? fmt(w.coins) + ' coins (' + Number(w.usdt||0).toFixed(4) +
+        ' USDT) via ' + w.network + '\n' + w.address : '') +
+        '\n\nOnly confirm if you already sent the USDT.'
+    : 'Reject this withdraw?\n\nThe coins will be refunded to the user automatically.';
+  if (!window.confirm(msg)) return;
+  btn.disabled = true;
+  api('/api/admin/withdraws/' + encodeURIComponent(id) + '/status', {
+    method: 'POST', body: JSON.stringify({ status: status }),
+  }).then(function(){
+    toast(status === 'paid' ? 'Marked paid ✓' : 'Rejected — coins refunded ✓');
+    return load();
+  }).catch(function(err){
+    toast('Failed: ' + err.message, true);
+    btn.disabled = false;
+  });
+});
+
+// Returning in the same tab: token already in sessionStorage.
+if (token()) load().catch(function(){});
+else showLogin();
+</script>
+</body>
+</html>
