@@ -4,7 +4,7 @@
  * Zero npm dependencies: Node built-ins only (http, crypto, fs, path, url).
  *
  * Economy (agreed, honest rates — do not inflate):
- *   max 50 rewarded ads / user / day, 1 ad = 2 coins, 1000 coins = 1 USDT,
+ *   max 100 rewarded ads / user / day, 1 ad = 2 coins, 1000 coins = 1 USDT,
  *   withdraw min 1000 coins via USDT TON / BEP20 / TRC20, daily check-in +8,
  *   Arrow level clear +4, referral = 10% of friend's coin earnings forever
  *   (VIP-boosted to 15%) + 100 coin bonus when a friend becomes ACTIVE
@@ -43,7 +43,7 @@ const PUBLIC_URL = String(process.env.PUBLIC_URL || 'https://cointap-earn.onrend
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
 const PUBLIC_DIR = __dirname;
 
-const MAX_ADS_PER_DAY = 50;
+const MAX_ADS_PER_DAY = 100;
 const COINS_PER_AD = 2;
 const CHECKIN_COINS = 8;
 const LEVEL_COINS = 4;
@@ -469,7 +469,7 @@ async function sendWelcome(chatId, firstName) {
   const text =
     '🪙 <b>Welcome to CoinTap Earn' + name + '!</b>\n\n' +
     'Watch ads, earn coins and withdraw real USDT.\n\n' +
-    '📺 1 ad = 2 coins (up to 50 ads/day)\n' +
+    '📺 1 ad = 2 coins (up to 100 ads/day = 200 coins/day)\n' +
     '💵 1000 coins = 1 USDT\n' +
     '✅ Daily check-in: +8 coins\n' +
     '👥 Invite friends: earn 10% of their earnings forever + 100 coins per active friend\n' +

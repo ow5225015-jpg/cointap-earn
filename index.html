@@ -232,7 +232,7 @@ select option{background:#1c0a4e}
         <div class="bal"><b id="coins">0</b><small>coins</small></div>
         <div class="usdtline">= <b id="usdt">0.0000 USDT</b> &nbsp;·&nbsp; 1,000 coins = 1 USDT</div>
         <div class="progwrap">
-          <div class="proghead"><span>Ads today</span><span id="adcount">0 / 50</span></div>
+          <div class="proghead"><span>Ads today</span><span id="adcount">0 / 100</span></div>
           <div class="prog"><i id="prog"></i></div>
         </div>
       </div>
@@ -241,7 +241,7 @@ select option{background:#1c0a4e}
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
         <span id="watch-label">Watch ad — earn 2 coins</span>
       </button>
-      <div class="cta-note">Up to 50 ads per day · 2 coins per ad</div>
+      <div class="cta-note">Up to 100 ads per day · 2 coins per ad</div>
 
       <div class="stats">
         <div class="stat"><b class="cyan" id="stat-ads">0</b><span>Ads today</span></div>
@@ -309,7 +309,7 @@ select option{background:#1c0a4e}
         <div class="cardtitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Daily tasks</div>
         <div class="row">
           <div class="ic pink-i"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></div>
-          <div class="grow"><div class="t">Watch ads</div><div class="d" id="task-ads">0 of 50 watched today</div></div>
+          <div class="grow"><div class="t">Watch ads</div><div class="d" id="task-ads">0 of 100 watched today</div></div>
           <span class="tag">2 coins / ad</span>
         </div>
         <div class="row">
@@ -355,8 +355,8 @@ select option{background:#1c0a4e}
         <div class="cardtitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-8M22 19H2"/></svg>How it adds up</div>
         <div class="steps">
           <div class="step"><div class="stepn">1</div><div><div class="t" style="font-weight:800;font-size:14px">Share your link</div><div class="d muted">Friends join CoinTap Earn through your link.</div></div></div>
-          <div class="step"><div class="stepn">2</div><div><div class="t" style="font-weight:800;font-size:14px">Friends earn coins</div><div class="d muted">Ads, check-ins and tasks — up to 50 ads a day each.</div></div></div>
-          <div class="step"><div class="stepn">3</div><div><div class="t" style="font-weight:800;font-size:14px">You earn <span id="invite-rate2">10%</span> forever</div><div class="d muted">100 active friends ≈ <b class="gold">1,000 coins/day</b> for you, plus +100 coins per active friend and VIP mining up to 1,000 coins/day at VIP 20 (700 active friends).</div></div></div>
+          <div class="step"><div class="stepn">2</div><div><div class="t" style="font-weight:800;font-size:14px">Friends earn coins</div><div class="d muted">Ads, check-ins and tasks — up to 100 ads a day each.</div></div></div>
+          <div class="step"><div class="stepn">3</div><div><div class="t" style="font-weight:800;font-size:14px">You earn <span id="invite-rate2">10%</span> forever</div><div class="d muted">100 active friends ≈ <b class="gold">2,000 coins/day</b> for you, plus +100 coins per active friend and VIP mining up to 1,000 coins/day at VIP 20 (700 active friends).</div></div></div>
         </div>
       </div>
     </section>
@@ -465,7 +465,7 @@ select option{background:#1c0a4e}
     <h2>CoinTap Earn</h2>
     <p>Watch ads, earn coins and withdraw USDT — right inside Telegram.</p>
     <div class="feat">
-      <div><b>50 / day</b><span>ads, 2 coins each</span></div>
+      <div><b>100 / day</b><span>ads, 2 coins each</span></div>
       <div><b>1,000</b><span>coins = 1 USDT</span></div>
       <div><b>10%</b><span>from friends, forever</span></div>
     </div>
@@ -493,7 +493,7 @@ select option{background:#1c0a4e}
 <script>
 (function(){
 var $=function(id){return document.getElementById(id)};
-var MAXADS=50, PERAD=2;
+var MAXADS=100, PERAD=2;
 var tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
 var initData=(tg&&tg.initData)?tg.initData:'';
 var apiMode=!!initData;           // inside Telegram -> real backend
