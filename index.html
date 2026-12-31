@@ -1,110 +1,439 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>CoinTap Earn</title><style>body{margin:0;background:#07031f;display:flex;align-items:center;justify-content:center;min-height:100vh}</style><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="https://sad.adsgram.ai/js/sad.min.js"></script></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>CoinTap Earn</title>
+<meta name="theme-color" content="#120733">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-.eb{position:relative;width:100%;max-width:430px;margin:0 auto;border-radius:22px;overflow:hidden;background:radial-gradient(ellipse 90% 40% at 85% 0%,rgba(255,46,166,.35),transparent 60%),radial-gradient(ellipse 80% 36% at 8% 10%,rgba(0,245,255,.28),transparent 60%),linear-gradient(180deg,#1b0b4d,#2b065e 55%,#07031f);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;box-shadow:0 18px 50px rgba(80,0,200,.45);user-select:none;padding:18px 16px 14px;min-height:600px}
-.eb h1{margin:0;text-align:center;font-size:32px;font-weight:1000;background:linear-gradient(90deg,#00f5ff,#7c3aed,#ff2ea6,#ffd93d,#00f5ff);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ebshine 3.2s linear infinite}
-@keyframes ebshine{to{background-position:220% 0}}
-.eb .sub{text-align:center;font-size:12.5px;color:#e9e4ff;margin:5px 0 14px}
-.eb .card{background:rgba(10,4,40,.55);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:16px;margin-bottom:12px;backdrop-filter:blur(4px)}
-.eb .bal{font-size:40px;font-weight:1000;line-height:1.05}
-.eb .bal small{font-size:16px;color:#ffd93d}
-.eb .muted{color:#cfc6ff;font-size:13px}
-.eb .prog{height:10px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden;margin:10px 0 6px}
-.eb .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00f5ff,#39ff88,#ffd93d);transition:width .4s}
-.eb .btn{width:100%;border:0;border-radius:999px;padding:16px;font-size:17px;font-weight:1000;color:#fff;background:linear-gradient(90deg,#ff2ea6,#7c3aed);box-shadow:0 8px 26px rgba(255,46,166,.5);cursor:pointer}
-.eb .btn.alt{background:linear-gradient(90deg,#00c2ff,#0077ff);box-shadow:0 8px 26px rgba(0,160,255,.4)}
-.eb .btn:active{transform:scale(.97)}
-.eb .btn:disabled{opacity:.45}
-.eb .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.1)}
-.eb .row:last-child{border-bottom:0}
-.eb .tag{background:rgba(57,255,136,.16);color:#39ff88;border:1px solid rgba(57,255,136,.45);border-radius:999px;padding:4px 11px;font-weight:900;font-size:12.5px;white-space:nowrap}
-.eb .tabs{display:flex;gap:8px;margin-top:4px}
-.eb .tab{flex:1;text-align:center;padding:11px 4px;border-radius:14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);font-weight:900;font-size:13.5px;cursor:pointer}
-.eb .tab.sel{background:linear-gradient(90deg,#ff2ea6,#7c3aed);border-color:transparent}
-.eb .hidden{display:none!important}
-.eb input,.eb select{width:100%;padding:13px;border-radius:13px;border:1px solid rgba(255,255,255,.3);background:rgba(6,1,28,.7);color:#fff;font-size:14px;margin:7px 0 11px}
-.eb .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,rgba(124,58,237,.3),rgba(4,0,24,.85) 78%);z-index:3}
-.eb .adbox{width:84%;border-radius:18px;padding:26px 18px;background:linear-gradient(160deg,#1b0b45,#0a1e5e);border:1px solid rgba(255,255,255,.25)}
-.eb .big{font-size:48px;font-weight:1000}
-.eb .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:16px}
-.eb .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00f5ff,#ff2ea6)}
-.eb .claimbtn{border:0;border-radius:999px;padding:8px 16px;font-weight:1000;font-size:13px;color:#fff;background:linear-gradient(90deg,#00c853,#00bfa5);cursor:pointer;white-space:nowrap}
-.eb .claimbtn:disabled{opacity:.45;cursor:default}
-.eb .joinbtn{display:block;width:100%;text-align:center;text-decoration:none;border-radius:999px;padding:15px;font-size:16px;font-weight:1000;color:#fff;background:linear-gradient(90deg,#00c2ff,#0077ff);box-shadow:0 8px 26px rgba(0,160,255,.4);cursor:pointer;border:0}
-.eb .joinbtn.done{background:linear-gradient(90deg,#00c853,#00bfa5)}
-.eb .gatebox{width:92%;max-height:92%;overflow-y:auto;border-radius:20px;padding:24px 18px;background:linear-gradient(160deg,#1b0b45,#0a1e5e);border:1px solid rgba(255,255,255,.25)}
-.eb .toast{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:rgba(6,1,28,.92);border:1px solid rgba(57,255,136,.6);color:#39ff88;font-weight:900;border-radius:999px;padding:10px 18px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:4}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color:#f4f1ff;background:#07031f;min-height:100dvh;
+}
+.app{
+  position:relative;width:100%;max-width:430px;margin:0 auto;min-height:100dvh;
+  background:
+    radial-gradient(ellipse 90% 34% at 88% -4%,rgba(255,46,166,.34),transparent 62%),
+    radial-gradient(ellipse 85% 30% at 4% 6%,rgba(0,229,255,.26),transparent 60%),
+    radial-gradient(ellipse 70% 26% at 50% 108%,rgba(124,58,237,.38),transparent 65%),
+    linear-gradient(180deg,#1c0a4e 0%,#240763 46%,#0a0330 78%,#07031f 100%);
+  overflow:hidden;user-select:none;-webkit-user-select:none;
+}
+.app:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(rgba(255,255,255,.55) 1px,transparent 1.4px),radial-gradient(rgba(0,229,255,.5) 1px,transparent 1.4px);
+  background-size:110px 110px,170px 170px;background-position:12px 30px,70px 90px}
+.scroll{position:relative;z-index:1;padding:18px 16px calc(104px + env(safe-area-inset-bottom))}
+.hidden{display:none!important}
+.muted{color:#c9c0f5;font-size:13px;line-height:1.5}
+.gold{color:#ffd93d}.green{color:#3dff9e}.cyan{color:#37e6ff}
+
+/* Header */
+.head{display:flex;align-items:center;gap:11px;margin:2px 2px 16px}
+.logo{width:44px;height:44px;border-radius:50%;flex:none;position:relative;
+  background:radial-gradient(circle at 32% 28%,#fff3b0,#ffd93d 42%,#f5a623 72%,#b96a00);
+  box-shadow:0 0 0 3px rgba(255,217,61,.28),0 6px 20px rgba(245,166,35,.55),inset 0 -4px 9px rgba(146,64,0,.55)}
+.logo:after{content:"C";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:25px;font-weight:900;color:#8a4d00;text-shadow:0 1px 0 rgba(255,255,255,.65)}
+.logo:before{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid transparent;
+  border-top-color:#37e6ff;border-bottom-color:#ff2ea6;animation:spin 7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brand{font-size:20px;font-weight:900;letter-spacing:.2px;line-height:1.1}
+.brand span{background:linear-gradient(90deg,#37e6ff,#b18cff,#ff2ea6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tagline{font-size:11.5px;color:#bdb1ef;letter-spacing:.4px;margin-top:2px}
+.head .spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;font-size:11.5px;font-weight:800;
+  color:#ffe98a;background:rgba(255,217,61,.1);border:1px solid rgba(255,217,61,.4)}
+.pill i{width:7px;height:7px;border-radius:50%;background:#3dff9e;box-shadow:0 0 9px #3dff9e}
+
+/* Cards */
+.card{background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.035));
+  border:1px solid rgba(255,255,255,.15);border-radius:22px;padding:18px;margin-bottom:14px;
+  box-shadow:0 14px 34px rgba(2,0,24,.42),inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(10px)}
+.view{animation:rise .34s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+h2.sec{margin:2px 2px 4px;font-size:22px;font-weight:900}
+p.sub{margin:0 2px 16px;color:#c9c0f5;font-size:13.5px;line-height:1.55}
+
+/* Balance hero */
+.hero{position:relative;overflow:hidden;padding:22px 20px 18px;
+  background:linear-gradient(150deg,rgba(124,58,237,.5),rgba(38,8,110,.72) 55%,rgba(10,4,48,.85));
+  border:1px solid rgba(177,140,255,.42)}
+.hero:after{content:"";position:absolute;width:210px;height:210px;border-radius:50%;right:-78px;top:-92px;
+  background:radial-gradient(circle,rgba(255,217,61,.4),rgba(255,46,166,.16) 55%,transparent 72%)}
+.hero .lbl{font-size:11px;font-weight:900;letter-spacing:2.2px;color:#d8ceff}
+.bal{display:flex;align-items:baseline;gap:9px;margin:8px 0 2px;position:relative;z-index:1}
+.bal b{font-size:46px;font-weight:900;line-height:1;letter-spacing:-.5px;
+  background:linear-gradient(180deg,#fff8d6,#ffd93d 60%,#f5a623);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bal small{font-size:15px;font-weight:800;color:#ffe98a}
+.usdtline{font-size:14px;color:#e6deff;position:relative;z-index:1}
+.usdtline b{color:#3dff9e}
+.coinfloat{position:absolute;right:20px;top:24px;width:58px;height:58px;z-index:1;animation:float 3.6s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(5deg)}}
+.progwrap{margin-top:18px;position:relative;z-index:1}
+.proghead{display:flex;justify-content:space-between;font-size:12.5px;color:#d8ceff;margin-bottom:7px}
+.prog{height:10px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
+.prog i{display:block;height:100%;width:0;border-radius:99px;
+  background:linear-gradient(90deg,#37e6ff,#3dff9e,#ffd93d);box-shadow:0 0 14px rgba(61,255,158,.7);transition:width .55s ease}
+
+/* Buttons */
+.btn{width:100%;border:0;border-radius:18px;padding:17px 18px;font-size:16.5px;font-weight:900;color:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .12s,filter .15s}
+.btn:active{transform:scale(.975)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg{width:21px;height:21px;flex:none}
+.btn-main{background:linear-gradient(92deg,#ff2ea6,#8b3dff 58%,#5b2ee5);box-shadow:0 12px 30px rgba(255,46,166,.42),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-blue{background:linear-gradient(92deg,#00b7ff,#0066ff);box-shadow:0 12px 28px rgba(0,140,255,.38),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-ghost{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);box-shadow:none}
+.btn small{font-weight:800;opacity:.85;font-size:12.5px}
+.cta-note{text-align:center;font-size:12px;color:#bdb1ef;margin:10px 0 16px}
+
+/* Stats + rows */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat{background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);
+  border-radius:18px;padding:14px 8px;text-align:center;backdrop-filter:blur(8px)}
+.stat b{display:block;font-size:19px;font-weight:900}
+.stat span{font-size:10.5px;font-weight:800;letter-spacing:.8px;color:#bdb1ef;text-transform:uppercase}
+.row{display:flex;align-items:center;gap:13px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.09)}
+.row:last-child{border-bottom:0;padding-bottom:2px}
+.row:first-child{padding-top:2px}
+.ic{width:42px;height:42px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.ic svg{width:21px;height:21px}
+.ic.gold-i{color:#ffd93d}.ic.cyan-i{color:#37e6ff}.ic.pink-i{color:#ff5fc0}.ic.green-i{color:#3dff9e}.ic.violet-i{color:#b18cff}
+.row .grow{flex:1;min-width:0}
+.row .t{font-weight:800;font-size:14.5px}
+.row .d{font-size:12px;color:#bdb1ef;margin-top:2px;line-height:1.45}
+.tag{flex:none;background:rgba(61,255,158,.13);color:#3dff9e;border:1px solid rgba(61,255,158,.42);
+  border-radius:999px;padding:5px 11px;font-weight:900;font-size:12px;white-space:nowrap}
+.tag.goldt{background:rgba(255,217,61,.12);color:#ffd93d;border-color:rgba(255,217,61,.42)}
+.claimbtn{flex:none;border:0;border-radius:999px;padding:9px 15px;font-weight:900;font-size:12.5px;color:#062b18;cursor:pointer;
+  background:linear-gradient(92deg,#3dff9e,#00d9a5);box-shadow:0 6px 16px rgba(0,217,165,.35);transition:transform .12s}
+.claimbtn:active{transform:scale(.95)}
+.claimbtn:disabled{background:rgba(255,255,255,.12);color:#a99ade;box-shadow:none;cursor:default}
+.tappable{cursor:pointer}
+.cardtitle{font-size:16px;font-weight:900;margin:0 0 6px;display:flex;align-items:center;gap:9px}
+.cardtitle svg{width:19px;height:19px;color:#ffd93d}
+
+/* Forms */
+label.fl{display:block;font-size:12px;font-weight:800;letter-spacing:.6px;color:#c9c0f5;margin:14px 0 7px;text-transform:uppercase}
+input,select{width:100%;padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(6,1,32,.66);color:#fff;font-size:14.5px;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{border-color:#8b3dff;box-shadow:0 0 0 3px rgba(139,61,255,.28)}
+input::placeholder{color:#7e72bd}
+select option{background:#1c0a4e}
+.linkrow{display:flex;gap:9px}
+.linkrow input{flex:1;font-size:12.5px;color:#d8ceff}
+.iconbtn{flex:none;width:50px;border:0;border-radius:14px;cursor:pointer;color:#fff;
+  background:linear-gradient(150deg,#00b7ff,#0066ff);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,140,255,.35)}
+.iconbtn svg{width:20px;height:20px}
+.iconbtn:active{transform:scale(.94)}
+.msg{margin-top:12px;font-size:13px;line-height:1.55;color:#e6deff}
+.msg:empty{display:none}
+.steps{display:grid;gap:0}
+.step{display:flex;gap:13px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.09)}
+.step:last-child{border-bottom:0}
+.stepn{width:28px;height:28px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:900;color:#1c0a4e;background:linear-gradient(150deg,#ffe98a,#f5a623);box-shadow:0 5px 14px rgba(245,166,35,.4)}
+
+/* Bottom navigation */
+.bottomnav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:430px;z-index:20;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(18,7,51,.72),rgba(9,2,36,.94));backdrop-filter:blur(16px);
+  border-top:1px solid rgba(255,255,255,.13);box-shadow:0 -12px 34px rgba(2,0,24,.5)}
+.navrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.navbtn{border:0;background:transparent;color:#9d8fe0;border-radius:16px;padding:8px 2px 7px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:800;transition:color .15s,background .15s}
+.navbtn svg{width:23px;height:23px}
+.navbtn.sel{color:#fff;background:linear-gradient(150deg,rgba(255,46,166,.32),rgba(91,46,229,.42));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 20px rgba(124,58,237,.35)}
+.navbtn.sel svg{color:#ffd93d}
+.navbtn:active{transform:scale(.95)}
+
+/* Overlays */
+.overlay{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:radial-gradient(ellipse at 50% 30%,rgba(124,58,237,.42),rgba(4,0,24,.92) 78%);backdrop-filter:blur(6px)}
+.sheet{width:100%;max-width:390px;max-height:92dvh;overflow-y:auto;border-radius:26px;padding:28px 22px;text-align:center;
+  background:linear-gradient(165deg,#2a0a63,#120741 60%,#0a0330);border:1px solid rgba(177,140,255,.4);
+  box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.16);animation:rise .35s ease both}
+.sheet h2{margin:14px 0 8px;font-size:24px;font-weight:900}
+.sheet p{margin:0 0 18px;color:#c9c0f5;font-size:13.5px;line-height:1.6}
+.bigcoin{width:92px;height:92px;margin:0 auto;animation:float 3.6s ease-in-out infinite}
+.chancard{display:flex;align-items:center;gap:13px;text-align:left;width:100%;cursor:pointer;color:#fff;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.17);border-radius:18px;padding:14px;margin-bottom:11px;transition:border-color .15s,background .15s}
+.chancard:active{transform:scale(.98)}
+.chancard .grow{flex:1}.chancard .t{font-weight:900;font-size:14.5px}.chancard .d{font-size:12px;color:#bdb1ef;margin-top:2px}
+.chancard .go{flex:none;font-size:12px;font-weight:900;color:#37e6ff}
+.chancard.done{border-color:rgba(61,255,158,.55);background:rgba(61,255,158,.09)}
+.chancard.done .go{color:#3dff9e}
+.adbox{text-align:center}
+.adlbl{font-size:11px;font-weight:900;letter-spacing:2.4px;color:#bdb1ef}
+.adnum{font-size:64px;font-weight:900;margin:16px 0 6px;
+  background:linear-gradient(180deg,#fff8d6,#ffd93d 60%,#f5a623);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:18px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#37e6ff,#ff2ea6);transition:width .9s linear}
+.toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translate(-50%,8px);z-index:60;
+  background:rgba(8,2,38,.94);border:1px solid rgba(61,255,158,.55);color:#3dff9e;font-weight:900;font-size:13.5px;
+  border-radius:999px;padding:11px 19px;opacity:0;pointer-events:none;white-space:nowrap;transition:opacity .25s,transform .25s;
+  box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.feat{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:18px 0 20px}
+.feat div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:12px 6px}
+.feat b{display:block;font-size:15px;color:#ffd93d}
+.feat span{font-size:10.5px;color:#bdb1ef;font-weight:700;line-height:1.35;display:block;margin-top:3px}
 </style>
-<div class="eb">
-<h1>COINTAP EARN</h1>
-<div class="sub">Watch ads • Earn coins • Withdraw USDT • Telegram Mini App</div>
-<div class="card">
-<div class="muted">YOUR BALANCE</div>
-<div class="bal"><span id="coins">0</span> <small>coins</small></div>
-<div class="muted">= <b id="usdt" style="color:#39ff88">0.0000 USDT</b> &nbsp;•&nbsp; 1,000 coins = 1 USDT</div>
-<div class="prog"><i id="prog"></i></div>
-<div class="muted" id="adcount">Ads today: 0 / 50</div>
+</head>
+<body>
+<div class="app">
+  <div class="scroll">
+    <header class="head">
+      <div class="logo"></div>
+      <div>
+        <div class="brand">CoinTap <span>Earn</span></div>
+        <div class="tagline">Watch ads · Earn coins · Withdraw USDT</div>
+      </div>
+      <div class="spacer"></div>
+      <div class="pill"><i></i>1,000 = 1 USDT</div>
+    </header>
+
+    <!-- HOME -->
+    <section id="page-home" class="view">
+      <div class="card hero">
+        <svg class="coinfloat" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#f5a623"/><circle cx="50" cy="50" r="44" fill="url(#cg)"/><circle cx="50" cy="50" r="35" fill="none" stroke="#b96a00" stroke-width="3" opacity=".65"/><text x="50" y="66" text-anchor="middle" font-size="42" font-weight="900" fill="#8a4d00" font-family="Arial">C</text><defs><radialGradient id="cg" cx="35%" cy="28%"><stop offset="0%" stop-color="#fff3b0"/><stop offset="55%" stop-color="#ffd93d"/><stop offset="100%" stop-color="#f5a623"/></radialGradient></defs></svg>
+        <div class="lbl">YOUR BALANCE</div>
+        <div class="bal"><b id="coins">0</b><small>coins</small></div>
+        <div class="usdtline">= <b id="usdt">0.0000 USDT</b> &nbsp;·&nbsp; 1,000 coins = 1 USDT</div>
+        <div class="progwrap">
+          <div class="proghead"><span>Ads today</span><span id="adcount">0 / 50</span></div>
+          <div class="prog"><i id="prog"></i></div>
+        </div>
+      </div>
+
+      <button class="btn btn-main" id="watch">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <span id="watch-label">Watch ad — earn 1 coin</span>
+      </button>
+      <div class="cta-note">Up to 50 ads per day · 1 coin per ad</div>
+
+      <div class="stats">
+        <div class="stat"><b class="cyan" id="stat-ads">0</b><span>Ads today</span></div>
+        <div class="stat"><b class="gold" id="stat-friends">0</b><span>Friends</span></div>
+        <div class="stat"><b class="green" id="stat-ref">0</b><span>Referral coins</span></div>
+      </div>
+
+      <div class="card">
+        <div class="row tappable" id="checkin">
+          <div class="ic gold-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M9 16l2 2 4-4"/></svg></div>
+          <div class="grow"><div class="t">Daily check-in</div><div class="d" id="checkin-state">Tap to claim today's bonus</div></div>
+          <span class="tag">+4 coins</span>
+        </div>
+        <div class="row tappable" id="levelrow">
+          <div class="ic pink-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L20 4M20 4h-6M20 4v6"/><circle cx="6" cy="18" r="2.4"/></svg></div>
+          <div class="grow"><div class="t">Clear an Arrow level</div><div class="d">Play the mini-game, earn per level</div></div>
+          <span class="tag">+2 coins</span>
+        </div>
+        <div class="row tappable" id="home-tasks">
+          <div class="ic cyan-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg></div>
+          <div class="grow"><div class="t">Complete tasks</div><div class="d">Join channels and claim +10 coins each</div></div>
+          <span class="tag goldt">+20 coins</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TASKS -->
+    <section id="page-tasks" class="view hidden">
+      <h2 class="sec">Tasks</h2>
+      <p class="sub">Complete tasks to earn extra coins on top of your daily ads.</p>
+      <div class="card">
+        <div class="cardtitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Channel tasks</div>
+        <div class="row">
+          <div class="ic cyan-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l6 2 2 6 3.5-4.5L19 18z"/><path d="M9 13l12-9"/></svg></div>
+          <div class="grow"><div class="t">Join CoinTap Earn channel</div><div class="d">News, tips and contests</div></div>
+          <button class="claimbtn" id="claim-main">Claim +10</button>
+        </div>
+        <div class="row">
+          <div class="ic green-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <div class="grow"><div class="t">Join Payment Proof channel</div><div class="d">Real USDT withdraw proofs</div></div>
+          <button class="claimbtn" id="claim-proof">Claim +10</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="cardtitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Daily tasks</div>
+        <div class="row">
+          <div class="ic pink-i"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></div>
+          <div class="grow"><div class="t">Watch ads</div><div class="d" id="task-ads">0 of 50 watched today</div></div>
+          <span class="tag">1 coin / ad</span>
+        </div>
+        <div class="row">
+          <div class="ic gold-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+          <div class="grow"><div class="t">Daily check-in</div><div class="d" id="task-checkin">Claim on the Home tab</div></div>
+          <span class="tag">+4 coins</span>
+        </div>
+        <div class="row">
+          <div class="ic violet-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M18.5 14.9c1.7.8 2.8 2.5 2.8 5.1"/></svg></div>
+          <div class="grow"><div class="t">Friend watches 20 ads</div><div class="d">Bonus for every active friend</div></div>
+          <span class="tag goldt">+20 coins</span>
+        </div>
+        <div class="row">
+          <div class="ic green-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-8M22 19H2"/></svg></div>
+          <div class="grow"><div class="t">Referral earnings</div><div class="d">Share of everything friends earn</div></div>
+          <span class="tag">10% forever</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- INVITE -->
+    <section id="page-invite" class="view hidden">
+      <h2 class="sec">Invite friends</h2>
+      <p class="sub">Earn <b class="green">10% of everything your friends earn</b>, forever — plus a <b class="gold">+20 coin bonus</b> when a friend watches 20 ads.</p>
+      <div class="stats" style="grid-template-columns:1fr 1fr">
+        <div class="stat"><b class="cyan" id="friends">0</b><span>Friends invited</span></div>
+        <div class="stat"><b class="green" id="refearn">0 coins</b><span>Referral earned</span></div>
+      </div>
+      <div class="card">
+        <div class="cardtitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Your invite link</div>
+        <div class="linkrow" style="margin-top:12px">
+          <input id="link" readonly value="https://t.me/CoinTapEarn11Bot">
+          <button class="iconbtn" id="copy" aria-label="Copy invite link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+        </div>
+        <button class="btn btn-blue" id="share" style="margin-top:12px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l6 2 2 6 3.5-4.5L19 18z"/><path d="M9 13l12-9"/></svg>
+          Share with friends
+        </button>
+      </div>
+      <div class="card">
+        <div class="cardtitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-8M22 19H2"/></svg>How it adds up</div>
+        <div class="steps">
+          <div class="step"><div class="stepn">1</div><div><div class="t" style="font-weight:800;font-size:14px">Share your link</div><div class="d muted">Friends join CoinTap Earn through your link.</div></div></div>
+          <div class="step"><div class="stepn">2</div><div><div class="t" style="font-weight:800;font-size:14px">Friends earn coins</div><div class="d muted">Ads, check-ins and tasks — up to 50 ads a day each.</div></div></div>
+          <div class="step"><div class="stepn">3</div><div><div class="t" style="font-weight:800;font-size:14px">You earn 10% forever</div><div class="d muted">100 active friends ≈ <b class="gold">500 coins/day</b> for you, plus +20 per friend who watches 20 ads.</div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WALLET -->
+    <section id="page-wallet" class="view hidden">
+      <h2 class="sec">Wallet</h2>
+      <p class="sub">Withdraw your coins as USDT. Minimum withdraw is <b class="gold">1,000 coins (1 USDT)</b>.</p>
+      <div class="card hero" style="padding:20px">
+        <div class="lbl">AVAILABLE BALANCE</div>
+        <div class="bal"><b id="wcoins">0</b><small>coins</small></div>
+        <div class="usdtline">= <b id="wusdt">0.0000 USDT</b></div>
+        <div class="progwrap">
+          <div class="proghead"><span>Progress to minimum withdraw</span><span id="wprog-label">0 / 1,000</span></div>
+          <div class="prog"><i id="wprog"></i></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="cardtitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16.5 15h.01"/></svg>Withdraw USDT</div>
+        <label class="fl" for="net">Network</label>
+        <select id="net">
+          <option value="TON">USDT — TON</option>
+          <option value="BEP20">USDT — BEP20 (BSC)</option>
+          <option value="TRC20">USDT — TRC20 (Tron)</option>
+        </select>
+        <label class="fl" for="addr">Your wallet address</label>
+        <input id="addr" placeholder="Paste your USDT address" autocomplete="off" spellcheck="false">
+        <label class="fl" for="amount">Amount (coins)</label>
+        <input id="amount" type="number" inputmode="numeric" min="1000" step="1" placeholder="Minimum 1,000 coins">
+        <button class="btn btn-main" id="withdraw" style="margin-top:18px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
+          Request withdraw
+        </button>
+        <div class="msg" id="wmsg"></div>
+        <p class="muted" style="margin:14px 0 0">Double-check your network and address — payouts cannot be reversed. Requests are reviewed before payment, and the network fee is deducted from the payout.</p>
+      </div>
+      <div class="card">
+        <div class="row">
+          <div class="ic green-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <div class="grow"><div class="t">Payment proofs</div><div class="d">Every payout is posted in the proof channel</div></div>
+          <button class="claimbtn" id="wallet-proof">View</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottomnav">
+    <div class="navrow">
+      <button class="navbtn sel" data-page="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        Home
+      </button>
+      <button class="navbtn" data-page="tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>
+        Tasks
+      </button>
+      <button class="navbtn" data-page="invite">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M18.5 14.9c1.7.8 2.8 2.5 2.8 5.1"/></svg>
+        Invite
+      </button>
+      <button class="navbtn" data-page="wallet">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16.5 15h.01"/></svg>
+        Wallet
+      </button>
+    </div>
+  </nav>
 </div>
 
-<div id="page-earn">
-<button class="btn" id="watch">▶ Watch ad — earn 1 coin</button>
-<div class="card" style="margin-top:12px">
-<div class="row" id="checkin" style="cursor:pointer"><div>🎯 Daily check-in <span class="muted">(tap)</span></div><span class="tag">+4 coins</span></div>
-<div class="row" id="levelrow" style="cursor:pointer"><div>🏹 Clear Arrow level</div><span class="tag">+2 coins</span></div>
-<div class="row"><div>📣 Join CoinTap Earn channel</div><button class="claimbtn" id="claim-main">Claim +10</button></div>
-<div class="row"><div>🧾 Join Payment Proof channel</div><button class="claimbtn" id="claim-proof">Claim +10</button></div>
-<div class="row"><div>👥 Friend watches 20 ads</div><span class="tag">+20 coins</span></div>
-<div class="row"><div>💸 Referral earnings</div><span class="tag">10% forever</span></div>
-</div>
-</div>
-
-<div id="page-invite" class="hidden">
-<div class="card">
-<div style="font-weight:1000;font-size:17px">Invite friends 👥</div>
-<p class="muted" style="line-height:1.5">You earn <b style="color:#39ff88">10% of everything your friends earn</b>, forever. Plus <b style="color:#ffd93d">+20 coins</b> when a friend watches 20 ads.</p>
-<input id="link" readonly value="https://t.me/CoinTapEarn11Bot?start=ref123">
-<button class="btn alt" id="copy">Copy invite link</button>
-<div class="row" style="margin-top:8px"><div>Example: 100 active friends</div><b style="color:#ffd93d">≈500 coins/day</b></div>
-<div class="row"><div>Friends invited</div><b id="friends">0</b></div>
-<div class="row"><div>Referral earned</div><b style="color:#39ff88" id="refearn">0 coins</b></div>
-</div>
+<!-- JOIN GATE -->
+<div class="overlay hidden" id="gate">
+  <div class="sheet">
+    <svg class="bigcoin" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="url(#cg2)"/><circle cx="50" cy="50" r="35" fill="none" stroke="#b96a00" stroke-width="3" opacity=".65"/><text x="50" y="66" text-anchor="middle" font-size="42" font-weight="900" fill="#8a4d00" font-family="Arial">C</text><defs><radialGradient id="cg2" cx="35%" cy="28%"><stop offset="0%" stop-color="#fff3b0"/><stop offset="55%" stop-color="#ffd93d"/><stop offset="100%" stop-color="#f5a623"/></radialGradient></defs></svg>
+    <h2>Join to start earning</h2>
+    <p>Join both Telegram channels to unlock CoinTap Earn. Each join also pays <b class="gold">+10 coins</b> in Tasks.</p>
+    <button class="chancard" id="gate-main">
+      <div class="ic cyan-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l6 2 2 6 3.5-4.5L19 18z"/><path d="M9 13l12-9"/></svg></div>
+      <div class="grow"><div class="t">CoinTap Earn channel</div><div class="d">News, tips and contests</div></div>
+      <span class="go" id="gate-main-state">Join</span>
+    </button>
+    <button class="chancard" id="gate-proof">
+      <div class="ic green-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+      <div class="grow"><div class="t">Payment Proof channel</div><div class="d">Real USDT withdraw proofs</div></div>
+      <span class="go" id="gate-proof-state">Join</span>
+    </button>
+    <button class="btn btn-main" id="gate-check" style="margin-top:6px">I joined — Check</button>
+    <div class="msg" id="gate-msg"></div>
+    <button class="btn btn-ghost hidden" id="gate-skip" style="margin-top:12px">Continue</button>
+  </div>
 </div>
 
-<div id="page-wallet" class="hidden">
-<div class="card">
-<div style="font-weight:1000;font-size:17px">Withdraw USDT 💸</div>
-<p class="muted">Minimum 1,000 coins (1 USDT). Network fee is deducted from the payout.</p>
-<label class="muted">Network</label>
-<select id="net"><option>USDT — TON</option><option>USDT — BEP20 (BSC)</option><option>USDT — TRC20 (Tron)</option></select>
-<label class="muted">Your wallet address</label>
-<input id="addr" placeholder="Paste USDT address">
-<button class="btn" id="withdraw">Withdraw</button>
-<div class="muted" id="wmsg" style="margin-top:10px"></div>
-</div>
-</div>
-
-<div class="tabs">
-<div class="tab sel" data-page="earn">▶ Earn</div>
-<div class="tab" data-page="invite">👥 Invite</div>
-<div class="tab" data-page="wallet">💸 Wallet</div>
-</div>
-<div class="toast" id="toast">+5 coins</div>
-<div class="overlay hidden" id="gate" style="z-index:5">
-<div class="gatebox">
-<div style="font-size:40px">🪙</div>
-<div style="font-weight:1000;font-size:22px;margin:6px 0">Join to start earning</div>
-<p class="muted" style="line-height:1.5">Join both Telegram channels, then tap Check. Each join also pays <b style="color:#ffd93d">+10 coins</b> in Tasks.</p>
-<button class="joinbtn" id="gate-main" style="margin:10px 0">📣 Join CoinTap Earn channel</button>
-<button class="joinbtn" id="gate-proof" style="margin:10px 0">🧾 Join Payment Proof channel</button>
-<button class="btn" id="gate-check" style="margin-top:6px">✅ I joined — Check</button>
-<div class="muted" id="gate-msg" style="margin-top:12px"></div>
-<button class="btn alt hidden" id="gate-skip" style="margin-top:12px">Demo: skip</button>
-</div>
-</div>
+<!-- AD -->
 <div class="overlay hidden" id="ad">
-<div class="adbox"><div style="font-size:12px;font-weight:800;letter-spacing:2px">REWARDED AD (TEST)</div><div class="big" id="adcount2" style="margin:14px 0">3</div><p class="muted">Real Adsgram ad will play here.</p><div class="bar"><i id="adbar"></i></div></div>
+  <div class="sheet adbox">
+    <div class="adlbl">REWARDED AD</div>
+    <div class="adnum" id="adcount2">3</div>
+    <p style="margin-bottom:0">Your coin is on its way…</p>
+    <div class="bar"><i id="adbar"></i></div>
+  </div>
 </div>
+
+<!-- LANDING (outside Telegram) -->
+<div class="overlay hidden" id="landing">
+  <div class="sheet">
+    <svg class="bigcoin" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="url(#cg3)"/><circle cx="50" cy="50" r="35" fill="none" stroke="#b96a00" stroke-width="3" opacity=".65"/><text x="50" y="66" text-anchor="middle" font-size="42" font-weight="900" fill="#8a4d00" font-family="Arial">C</text><defs><radialGradient id="cg3" cx="35%" cy="28%"><stop offset="0%" stop-color="#fff3b0"/><stop offset="55%" stop-color="#ffd93d"/><stop offset="100%" stop-color="#f5a623"/></radialGradient></defs></svg>
+    <h2>CoinTap Earn</h2>
+    <p>Watch ads, earn coins and withdraw USDT — right inside Telegram.</p>
+    <div class="feat">
+      <div><b>50 / day</b><span>ads, 1 coin each</span></div>
+      <div><b>1,000</b><span>coins = 1 USDT</span></div>
+      <div><b>10%</b><span>from friends, forever</span></div>
+    </div>
+    <a class="btn btn-main" href="https://t.me/CoinTapEarn11Bot" style="text-decoration:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l6 2 2 6 3.5-4.5L19 18z"/><path d="M9 13l12-9"/></svg>
+      Open in Telegram to start earning
+    </a>
+    <p style="margin:16px 0 0;font-size:12px">Free to join · No deposit · Withdraw from 1 USDT</p>
+  </div>
 </div>
+
+<div class="toast" id="toast"></div>
+
 <script>
 (function(){
 var $=function(id){return document.getElementById(id)};
@@ -112,39 +441,57 @@ var MAXADS=50, PERAD=1;
 var tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
 var initData=(tg&&tg.initData)?tg.initData:'';
 var apiMode=!!initData;           // inside Telegram -> real backend
+var preview=/[?&]preview=1\b/.test(location.search); // silent local preview
 var config={adsgramBlockId:null,botUsername:'CoinTapEarn11Bot',taskRewardCoins:10,
   channels:{main:{username:'CoinTapEarnOfficial',link:'https://t.me/CoinTapEarnOfficial'},
             proof:{username:'CoinTapPaymentProof',link:'https://t.me/CoinTapPaymentProof'}}};
-var state={coins:0,adsToday:0,friends:0,referralEarned:0,inviteLink:'https://t.me/CoinTapEarn11Bot?startapp=ref123',checkedInToday:false,
+var state={coins:0,adsToday:0,totalAds:0,friends:0,referralEarned:0,inviteLink:'https://t.me/CoinTapEarn11Bot',checkedInToday:false,
   joinedMain:false,joinedProof:false,claimedMain:false,claimedProof:false};
 var gateSkipped=false;
-if(tg){try{tg.ready();tg.expand();}catch(e){}}
+if(tg){try{tg.ready();tg.expand();
+  if(tg.setHeaderColor)tg.setHeaderColor('#1c0a4e');
+  if(tg.setBackgroundColor)tg.setBackgroundColor('#07031f');
+}catch(e){}}
+if(tg&&tg.HapticFeedback){var haptic=function(){try{tg.HapticFeedback.impactOccurred('light');}catch(e){}};}
+else var haptic=function(){};
 
+function fmt(n){return Math.floor(n).toLocaleString('en-US');}
 function render(){
-  $('coins').textContent=Math.floor(state.coins).toLocaleString();
+  $('coins').textContent=fmt(state.coins);
   $('usdt').textContent=(state.coins/1000).toFixed(4)+' USDT';
-  $('adcount').textContent='Ads today: '+state.adsToday+' / '+MAXADS+(apiMode?'':'  •  demo mode');
-  $('prog').style.width=(state.adsToday/MAXADS*100)+'%';
-  $('watch').disabled=state.adsToday>=MAXADS;
-  $('watch').textContent=state.adsToday>=MAXADS?'Daily limit reached — come back tomorrow':'▶ Watch ad — earn 1 coin';
+  $('wcoins').textContent=fmt(state.coins);
+  $('wusdt').textContent=(state.coins/1000).toFixed(4)+' USDT';
+  $('adcount').textContent=state.adsToday+' / '+MAXADS;
+  $('prog').style.width=Math.min(100,state.adsToday/MAXADS*100)+'%';
+  $('wprog').style.width=Math.min(100,state.coins/1000*100)+'%';
+  $('wprog-label').textContent=fmt(Math.min(state.coins,1000))+' / 1,000';
+  var full=state.adsToday>=MAXADS;
+  $('watch').disabled=full;
+  $('watch-label').textContent=full?'Daily limit reached — come back tomorrow':'Watch ad — earn 1 coin';
+  $('stat-ads').textContent=state.adsToday;
+  $('stat-friends').textContent=state.friends;
+  $('stat-ref').textContent=Math.round(state.referralEarned*100)/100;
   $('friends').textContent=state.friends;
   $('refearn').textContent=(Math.round(state.referralEarned*100)/100)+' coins';
+  $('task-ads').textContent=state.adsToday+' of '+MAXADS+' watched today';
+  $('checkin-state').textContent=state.checkedInToday?'Claimed today — come back tomorrow':'Tap to claim today\'s bonus';
+  $('task-checkin').textContent=state.checkedInToday?'Claimed today':'Claim on the Home tab';
   if(state.inviteLink)$('link').value=state.inviteLink;
   renderTasks();
 }
 function renderTasks(){
   [['main','claimedMain','joinedMain'],['proof','claimedProof','joinedProof']].forEach(function(t){
     var b=$('claim-'+t[0]);if(!b)return;
-    if(state[t[1]]){b.textContent='Claimed ✓';b.disabled=true;}
+    if(state[t[1]]){b.textContent='Claimed';b.disabled=true;}
     else{b.textContent='Claim +'+(config.taskRewardCoins||10);b.disabled=false;}
-    var g=$('gate-'+t[0]);
-    if(g){g.classList.toggle('done',!!state[t[2]]);
-      g.textContent=(state[t[2]]?'✅ Joined: ':'📣 Join ')+
-        (t[0]==='main'?'CoinTap Earn channel':'Payment Proof channel');}
+    var g=$('gate-'+t[0]),s=$('gate-'+t[0]+'-state');
+    if(g)g.classList.toggle('done',!!state[t[2]]);
+    if(s)s.textContent=state[t[2]]?'Joined':'Join';
   });
 }
 function bothJoined(){return state.joinedMain&&state.joinedProof;}
 function updateGate(){
+  if(!apiMode&&!preview){$('gate').classList.add('hidden');return;}
   if(gateSkipped){$('gate').classList.add('hidden');return;}
   $('gate').classList.toggle('hidden',bothJoined());
   if(!apiMode)$('gate-skip').classList.remove('hidden');
@@ -156,8 +503,11 @@ function openChannel(task){
   if(tg&&tg.openTelegramLink){try{tg.openTelegramLink(link);return;}catch(e){}}
   window.open(link,'_blank');
 }
-function toast(msg){var t=$('toast');t.textContent=msg;t.style.opacity=1;setTimeout(function(){t.style.opacity=0;},1800);}
+var toastTimer=null;
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show');},2000);}
 function applyUser(u){if(!u)return;state.coins=u.coins;state.adsToday=u.adsToday;
+  state.totalAds=u.totalAds||0;
   state.friends=u.friends;state.referralEarned=u.referralEarned;
   state.inviteLink=u.inviteLink;state.checkedInToday=u.checkedInToday;
   state.joinedMain=!!u.joinedMain;state.joinedProof=!!u.joinedProof;
@@ -174,6 +524,7 @@ function refresh(){if(!apiMode){render();return;}
   api('/api/me').then(function(r){if(r.body.user)applyUser(r.body.user);}).catch(function(){});}
 
 if(apiMode)$('gate').classList.remove('hidden'); // gate first, unlock after /api/me
+if(!apiMode&&!preview)$('landing').classList.remove('hidden');
 fetch('/api/config').then(function(r){return r.json();}).then(function(c){
   if(c.channels)config.channels=c.channels;
   if(c.taskRewardCoins)config.taskRewardCoins=c.taskRewardCoins;
@@ -181,23 +532,36 @@ fetch('/api/config').then(function(r){return r.json();}).then(function(c){
   renderTasks();
 }).catch(function(){}).then(refresh);
 
-document.querySelectorAll('.eb .tab').forEach(function(tab){tab.onclick=function(){
-  document.querySelectorAll('.eb .tab').forEach(function(x){x.classList.remove('sel');});tab.classList.add('sel');
-  ['earn','invite','wallet'].forEach(function(p){$('page-'+p).classList.toggle('hidden',p!==tab.dataset.page);});};});
+/* Bottom navigation */
+function goPage(page){
+  document.querySelectorAll('.navbtn').forEach(function(x){
+    x.classList.toggle('sel',x.dataset.page===page);});
+  ['home','tasks','invite','wallet'].forEach(function(p){
+    var el=$('page-'+p),show=p===page;
+    el.classList.toggle('hidden',!show);
+    if(show){el.classList.remove('view');void el.offsetWidth;el.classList.add('view');}
+  });
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.navbtn').forEach(function(btn){
+  btn.onclick=function(){haptic();goPage(btn.dataset.page);};});
+$('home-tasks').onclick=function(){goPage('tasks');};
+$('wallet-proof').onclick=function(){openChannel('proof');};
 
 function simulatedAd(done){
   $('ad').classList.remove('hidden');var n=3;$('adcount2').textContent=n;$('adbar').style.width='0%';
-  var iv=setInterval(function(){n--;$('adbar').style.width=((3-n)/3*100)+'%';
+  requestAnimationFrame(function(){$('adbar').style.width='100%';});
+  var iv=setInterval(function(){n--;
     if(n<=0){clearInterval(iv);$('ad').classList.add('hidden');done();}
     else $('adcount2').textContent=n;},1000);
 }
 function claimAd(){
-  if(!apiMode){state.adsToday++;state.coins+=PERAD;render();toast('+1 coin 🎉');return;}
+  if(!apiMode){state.adsToday++;state.coins+=PERAD;render();toast('+1 coin');return;}
   api('/api/ad-claim').then(function(r){
     if(r.body.user)applyUser(r.body.user);
-    if(r.body.error==='join_required'){state.joinedMain=false;updateGate();toast('Join both channels first 📣');}
-    else if(r.body.credited)toast('+1 coin 🎉');
-    else if(r.body.reason==='cooldown'){toast('Ad credited ✓');refresh();}
+    if(r.body.error==='join_required'){state.joinedMain=false;updateGate();toast('Join both channels first');}
+    else if(r.body.credited)toast('+1 coin');
+    else if(r.body.reason==='cooldown'){toast('Ad credited');refresh();}
     else if(r.body.reason==='daily_cap')toast('Daily limit reached');
     else toast('Could not credit ad');
   }).catch(function(){toast('Network error');});
@@ -206,11 +570,11 @@ $('gate-main').onclick=function(){openChannel('main');};
 $('gate-proof').onclick=function(){openChannel('proof');};
 $('gate-skip').onclick=function(){gateSkipped=true;updateGate();};
 $('gate-check').onclick=function(){
-  if(!apiMode){state.joinedMain=true;state.joinedProof=true;updateGate();toast('Demo: channels joined ✓');return;}
+  if(!apiMode){state.joinedMain=true;state.joinedProof=true;updateGate();toast('Welcome to CoinTap Earn');return;}
   $('gate-msg').textContent='Checking…';
   api('/api/join-check').then(function(r){
     if(r.body.user)applyUser(r.body.user);
-    if(bothJoined()){$('gate-msg').textContent='';toast('Welcome! Claim +10 x2 in Tasks 🎉');}
+    if(bothJoined()){$('gate-msg').textContent='';toast('Welcome! Claim +10 x2 in Tasks');}
     else if(r.body.mainStatus===null||r.body.proofStatus===null)
       $('gate-msg').textContent='Could not verify yet — join both channels, wait a few seconds, tap Check again.';
     else $('gate-msg').textContent='Not joined yet: '+(!state.joinedMain?'CoinTap Earn channel ':'')+(!state.joinedProof?'Payment Proof channel':'');
@@ -220,15 +584,15 @@ $('gate-check').onclick=function(){
 function claimTask(task){
   var claimedKey=task==='main'?'claimedMain':'claimedProof';
   var joinedKey=task==='main'?'joinedMain':'joinedProof';
-  if(state[claimedKey]){toast('Already claimed ✓');return;}
+  if(state[claimedKey]){toast('Already claimed');return;}
   if(!apiMode){state[joinedKey]=true;state[claimedKey]=true;
     state.coins+=(config.taskRewardCoins||10);render();updateGate();
-    toast('+'+(config.taskRewardCoins||10)+' coins 🎉');return;}
+    toast('+'+(config.taskRewardCoins||10)+' coins');return;}
   api('/api/task-claim',{task:task}).then(function(r){
     if(r.body.user)applyUser(r.body.user);
-    if(r.body.credited)toast('+'+r.body.coins+' coins 🎉');
-    else if(r.body.error==='not_joined'){toast('Join the channel first 📣');openChannel(task);updateGate();}
-    else if(r.body.reason==='already_claimed')toast('Already claimed ✓');
+    if(r.body.credited)toast('+'+r.body.coins+' coins');
+    else if(r.body.error==='not_joined'){toast('Join the channel first');openChannel(task);updateGate();}
+    else if(r.body.reason==='already_claimed')toast('Already claimed');
     else if(r.body.error==='membership_unknown')toast('Could not verify — try again in a few seconds');
     else toast('Could not claim task');
   }).catch(function(){toast('Network error');});
@@ -237,6 +601,7 @@ $('claim-main').onclick=function(){claimTask('main');};
 $('claim-proof').onclick=function(){claimTask('proof');};
 $('watch').onclick=function(){
   if(state.adsToday>=MAXADS)return;
+  haptic();
   // Real Adsgram rewarded ad when a block id is configured on the server.
   // Adsgram also fires the server Reward URL; the backend 25s cooldown
   // dedupes so the same view is never credited twice.
@@ -250,32 +615,55 @@ $('watch').onclick=function(){
   simulatedAd(claimAd);
 };
 $('checkin').onclick=function(){
+  haptic();
   if(!apiMode){if(state.checkedInToday){toast('Already checked in today');return;}
-    state.checkedInToday=true;state.coins+=4;render();toast('+4 coins 🎯');return;}
+    state.checkedInToday=true;state.coins+=4;render();toast('+4 coins');return;}
   api('/api/checkin').then(function(r){
     if(r.body.user)applyUser(r.body.user);
-    if(r.body.error==='join_required'){updateGate();toast('Join both channels first 📣');}
-    else toast(r.body.credited?'+4 coins 🎯':'Already checked in today');
+    if(r.body.error==='join_required'){updateGate();toast('Join both channels first');}
+    else toast(r.body.credited?'+4 coins':'Already checked in today');
   }).catch(function(){toast('Network error');});
 };
-$('levelrow').onclick=function(){toast('Play Arrow Escape to earn level coins 🏹');};
-$('copy').onclick=function(){var i=$('link');i.select();
-  try{navigator.clipboard.writeText(i.value);}catch(e){}toast('Invite link copied');};
+$('levelrow').onclick=function(){toast('Play Arrow Escape to earn level coins');};
+function copyLink(){var i=$('link');i.select();i.setSelectionRange(0,i.value.length);
+  var done=function(){toast('Invite link copied');};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(i.value).then(done).catch(function(){
+      try{document.execCommand('copy');}catch(e){}done();});
+  }else{try{document.execCommand('copy');}catch(e){}done();}
+}
+$('copy').onclick=copyLink;
+$('share').onclick=function(){
+  haptic();
+  var link=state.inviteLink||$('link').value;
+  var text='Watch ads, earn coins and withdraw USDT on CoinTap Earn. Join with my link:';
+  var shareUrl='https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(text);
+  if(tg&&tg.openTelegramLink){try{tg.openTelegramLink(shareUrl);return;}catch(e){}}
+  window.open(shareUrl,'_blank');
+};
 $('withdraw').onclick=function(){
+  haptic();
   var network=$('net').value,address=$('addr').value.trim();
+  var amount=parseInt($('amount').value,10);
   if(!apiMode){
-    if(state.coins<1000){$('wmsg').innerHTML='❌ You need <b>1,000 coins</b> (1 USDT). You have '+Math.floor(state.coins).toLocaleString()+' coins.';return;}
-    if(!address){$('wmsg').textContent='❌ Paste your USDT wallet address first.';return;}
-    $('wmsg').innerHTML='✅ Demo mode: withdraw would be sent for review.';return;
+    if(state.coins<1000){$('wmsg').innerHTML='You need <b>1,000 coins</b> (1 USDT) to withdraw. You have '+fmt(state.coins)+' coins.';return;}
+    if(!address){$('wmsg').textContent='Paste your USDT wallet address first.';return;}
+    if(amount&&amount<1000){$('wmsg').textContent='Minimum withdraw is 1,000 coins (1 USDT).';return;}
+    $('wmsg').textContent='Withdraw request sent for review.';return;
   }
-  api('/api/withdraw',{network:network,address:address}).then(function(r){
+  var body={network:network,address:address};
+  if(amount)body.coins=amount;
+  $('withdraw').disabled=true;
+  api('/api/withdraw',body).then(function(r){
+    $('withdraw').disabled=false;
     if(r.body.user)applyUser(r.body.user);
-    if(r.body.withdraw)$('wmsg').innerHTML='✅ Withdraw request sent ('+r.body.withdraw.usdt+' USDT via '+r.body.withdraw.network+'). Payout is processed after review.';
-    else if(r.body.error==='join_required'){$('wmsg').textContent='❌ Join both Telegram channels first.';updateGate();}
-    else $('wmsg').textContent='❌ '+(r.body.error||'Withdraw failed');
-  }).catch(function(){$('wmsg').textContent='❌ Network error';});
+    if(r.body.withdraw)$('wmsg').innerHTML='Withdraw request sent: <b>'+r.body.withdraw.usdt+' USDT</b> via '+r.body.withdraw.network+'. Payout is processed after review.';
+    else if(r.body.error==='join_required'){$('wmsg').textContent='Join both Telegram channels first.';updateGate();}
+    else $('wmsg').textContent=r.body.error||'Withdraw failed';
+  }).catch(function(){$('withdraw').disabled=false;$('wmsg').textContent='Network error';});
 };
 render();updateGate();
 })();
 </script>
-</body></html>
+</body>
+</html>
