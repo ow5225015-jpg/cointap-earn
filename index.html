@@ -28,6 +28,11 @@
 .eb .big{font-size:48px;font-weight:1000}
 .eb .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:16px}
 .eb .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00f5ff,#ff2ea6)}
+.eb .claimbtn{border:0;border-radius:999px;padding:8px 16px;font-weight:1000;font-size:13px;color:#fff;background:linear-gradient(90deg,#00c853,#00bfa5);cursor:pointer;white-space:nowrap}
+.eb .claimbtn:disabled{opacity:.45;cursor:default}
+.eb .joinbtn{display:block;width:100%;text-align:center;text-decoration:none;border-radius:999px;padding:15px;font-size:16px;font-weight:1000;color:#fff;background:linear-gradient(90deg,#00c2ff,#0077ff);box-shadow:0 8px 26px rgba(0,160,255,.4);cursor:pointer;border:0}
+.eb .joinbtn.done{background:linear-gradient(90deg,#00c853,#00bfa5)}
+.eb .gatebox{width:92%;max-height:92%;overflow-y:auto;border-radius:20px;padding:24px 18px;background:linear-gradient(160deg,#1b0b45,#0a1e5e);border:1px solid rgba(255,255,255,.25)}
 .eb .toast{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:rgba(6,1,28,.92);border:1px solid rgba(57,255,136,.6);color:#39ff88;font-weight:900;border-radius:999px;padding:10px 18px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:4}
 </style>
 <div class="eb">
@@ -46,6 +51,8 @@
 <div class="card" style="margin-top:12px">
 <div class="row" id="checkin" style="cursor:pointer"><div>🎯 Daily check-in <span class="muted">(tap)</span></div><span class="tag">+4 coins</span></div>
 <div class="row" id="levelrow" style="cursor:pointer"><div>🏹 Clear Arrow level</div><span class="tag">+2 coins</span></div>
+<div class="row"><div>📣 Join CoinTap Earn channel</div><button class="claimbtn" id="claim-main">Claim +10</button></div>
+<div class="row"><div>🧾 Join Payment Proof channel</div><button class="claimbtn" id="claim-proof">Claim +10</button></div>
 <div class="row"><div>👥 Friend watches 20 ads</div><span class="tag">+20 coins</span></div>
 <div class="row"><div>💸 Referral earnings</div><span class="tag">10% forever</span></div>
 </div>
@@ -82,6 +89,18 @@
 <div class="tab" data-page="wallet">💸 Wallet</div>
 </div>
 <div class="toast" id="toast">+5 coins</div>
+<div class="overlay hidden" id="gate" style="z-index:5">
+<div class="gatebox">
+<div style="font-size:40px">🪙</div>
+<div style="font-weight:1000;font-size:22px;margin:6px 0">Join to start earning</div>
+<p class="muted" style="line-height:1.5">Join both Telegram channels, then tap Check. Each join also pays <b style="color:#ffd93d">+10 coins</b> in Tasks.</p>
+<button class="joinbtn" id="gate-main" style="margin:10px 0">📣 Join CoinTap Earn channel</button>
+<button class="joinbtn" id="gate-proof" style="margin:10px 0">🧾 Join Payment Proof channel</button>
+<button class="btn" id="gate-check" style="margin-top:6px">✅ I joined — Check</button>
+<div class="muted" id="gate-msg" style="margin-top:12px"></div>
+<button class="btn alt hidden" id="gate-skip" style="margin-top:12px">Demo: skip</button>
+</div>
+</div>
 <div class="overlay hidden" id="ad">
 <div class="adbox"><div style="font-size:12px;font-weight:800;letter-spacing:2px">REWARDED AD (TEST)</div><div class="big" id="adcount2" style="margin:14px 0">3</div><p class="muted">Real Adsgram ad will play here.</p><div class="bar"><i id="adbar"></i></div></div>
 </div>
@@ -93,8 +112,12 @@ var MAXADS=50, PERAD=1;
 var tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
 var initData=(tg&&tg.initData)?tg.initData:'';
 var apiMode=!!initData;           // inside Telegram -> real backend
-var config={adsgramBlockId:null,botUsername:'CoinTapEarn11Bot'};
-var state={coins:0,adsToday:0,friends:0,referralEarned:0,inviteLink:'https://t.me/CoinTapEarn11Bot?startapp=ref123',checkedInToday:false};
+var config={adsgramBlockId:null,botUsername:'CoinTapEarn11Bot',taskRewardCoins:10,
+  channels:{main:{username:'CoinTapEarnOfficial',link:'https://t.me/CoinTapEarnOfficial'},
+            proof:{username:'CoinTapPaymentProof',link:'https://t.me/CoinTapPaymentProof'}}};
+var state={coins:0,adsToday:0,friends:0,referralEarned:0,inviteLink:'https://t.me/CoinTapEarn11Bot?startapp=ref123',checkedInToday:false,
+  joinedMain:false,joinedProof:false,claimedMain:false,claimedProof:false};
+var gateSkipped=false;
 if(tg){try{tg.ready();tg.expand();}catch(e){}}
 
 function render(){
@@ -107,11 +130,41 @@ function render(){
   $('friends').textContent=state.friends;
   $('refearn').textContent=(Math.round(state.referralEarned*100)/100)+' coins';
   if(state.inviteLink)$('link').value=state.inviteLink;
+  renderTasks();
+}
+function renderTasks(){
+  [['main','claimedMain','joinedMain'],['proof','claimedProof','joinedProof']].forEach(function(t){
+    var b=$('claim-'+t[0]);if(!b)return;
+    if(state[t[1]]){b.textContent='Claimed ✓';b.disabled=true;}
+    else{b.textContent='Claim +'+(config.taskRewardCoins||10);b.disabled=false;}
+    var g=$('gate-'+t[0]);
+    if(g){g.classList.toggle('done',!!state[t[2]]);
+      g.textContent=(state[t[2]]?'✅ Joined: ':'📣 Join ')+
+        (t[0]==='main'?'CoinTap Earn channel':'Payment Proof channel');}
+  });
+}
+function bothJoined(){return state.joinedMain&&state.joinedProof;}
+function updateGate(){
+  if(gateSkipped){$('gate').classList.add('hidden');return;}
+  $('gate').classList.toggle('hidden',bothJoined());
+  if(!apiMode)$('gate-skip').classList.remove('hidden');
+  renderTasks();
+}
+function openChannel(task){
+  var link=(config.channels&&config.channels[task]&&config.channels[task].link)||'';
+  if(!link)return;
+  if(tg&&tg.openTelegramLink){try{tg.openTelegramLink(link);return;}catch(e){}}
+  window.open(link,'_blank');
 }
 function toast(msg){var t=$('toast');t.textContent=msg;t.style.opacity=1;setTimeout(function(){t.style.opacity=0;},1800);}
 function applyUser(u){if(!u)return;state.coins=u.coins;state.adsToday=u.adsToday;
   state.friends=u.friends;state.referralEarned=u.referralEarned;
-  state.inviteLink=u.inviteLink;state.checkedInToday=u.checkedInToday;render();}
+  state.inviteLink=u.inviteLink;state.checkedInToday=u.checkedInToday;
+  state.joinedMain=!!u.joinedMain;state.joinedProof=!!u.joinedProof;
+  state.claimedMain=!!u.claimedMain;state.claimedProof=!!u.claimedProof;
+  if(u.channels)config.channels=u.channels;
+  if(u.taskRewardCoins)config.taskRewardCoins=u.taskRewardCoins;
+  render();updateGate();}
 function api(path,body){
   return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(Object.assign({initData:initData},body||{}))})
@@ -120,8 +173,13 @@ function api(path,body){
 function refresh(){if(!apiMode){render();return;}
   api('/api/me').then(function(r){if(r.body.user)applyUser(r.body.user);}).catch(function(){});}
 
-fetch('/api/config').then(function(r){return r.json();}).then(function(c){config=c;}).catch(function(){})
-  .then(refresh);
+if(apiMode)$('gate').classList.remove('hidden'); // gate first, unlock after /api/me
+fetch('/api/config').then(function(r){return r.json();}).then(function(c){
+  if(c.channels)config.channels=c.channels;
+  if(c.taskRewardCoins)config.taskRewardCoins=c.taskRewardCoins;
+  config.adsgramBlockId=c.adsgramBlockId;config.botUsername=c.botUsername;
+  renderTasks();
+}).catch(function(){}).then(refresh);
 
 document.querySelectorAll('.eb .tab').forEach(function(tab){tab.onclick=function(){
   document.querySelectorAll('.eb .tab').forEach(function(x){x.classList.remove('sel');});tab.classList.add('sel');
@@ -137,12 +195,46 @@ function claimAd(){
   if(!apiMode){state.adsToday++;state.coins+=PERAD;render();toast('+1 coin 🎉');return;}
   api('/api/ad-claim').then(function(r){
     if(r.body.user)applyUser(r.body.user);
-    if(r.body.credited)toast('+1 coin 🎉');
+    if(r.body.error==='join_required'){state.joinedMain=false;updateGate();toast('Join both channels first 📣');}
+    else if(r.body.credited)toast('+1 coin 🎉');
     else if(r.body.reason==='cooldown'){toast('Ad credited ✓');refresh();}
     else if(r.body.reason==='daily_cap')toast('Daily limit reached');
     else toast('Could not credit ad');
   }).catch(function(){toast('Network error');});
 }
+$('gate-main').onclick=function(){openChannel('main');};
+$('gate-proof').onclick=function(){openChannel('proof');};
+$('gate-skip').onclick=function(){gateSkipped=true;updateGate();};
+$('gate-check').onclick=function(){
+  if(!apiMode){state.joinedMain=true;state.joinedProof=true;updateGate();toast('Demo: channels joined ✓');return;}
+  $('gate-msg').textContent='Checking…';
+  api('/api/join-check').then(function(r){
+    if(r.body.user)applyUser(r.body.user);
+    if(bothJoined()){$('gate-msg').textContent='';toast('Welcome! Claim +10 x2 in Tasks 🎉');}
+    else if(r.body.mainStatus===null||r.body.proofStatus===null)
+      $('gate-msg').textContent='Could not verify yet — join both channels, wait a few seconds, tap Check again.';
+    else $('gate-msg').textContent='Not joined yet: '+(!state.joinedMain?'CoinTap Earn channel ':'')+(!state.joinedProof?'Payment Proof channel':'');
+    updateGate();
+  }).catch(function(){$('gate-msg').textContent='Network error — tap Check again.';});
+};
+function claimTask(task){
+  var claimedKey=task==='main'?'claimedMain':'claimedProof';
+  var joinedKey=task==='main'?'joinedMain':'joinedProof';
+  if(state[claimedKey]){toast('Already claimed ✓');return;}
+  if(!apiMode){state[joinedKey]=true;state[claimedKey]=true;
+    state.coins+=(config.taskRewardCoins||10);render();updateGate();
+    toast('+'+(config.taskRewardCoins||10)+' coins 🎉');return;}
+  api('/api/task-claim',{task:task}).then(function(r){
+    if(r.body.user)applyUser(r.body.user);
+    if(r.body.credited)toast('+'+r.body.coins+' coins 🎉');
+    else if(r.body.error==='not_joined'){toast('Join the channel first 📣');openChannel(task);updateGate();}
+    else if(r.body.reason==='already_claimed')toast('Already claimed ✓');
+    else if(r.body.error==='membership_unknown')toast('Could not verify — try again in a few seconds');
+    else toast('Could not claim task');
+  }).catch(function(){toast('Network error');});
+}
+$('claim-main').onclick=function(){claimTask('main');};
+$('claim-proof').onclick=function(){claimTask('proof');};
 $('watch').onclick=function(){
   if(state.adsToday>=MAXADS)return;
   // Real Adsgram rewarded ad when a block id is configured on the server.
@@ -162,7 +254,8 @@ $('checkin').onclick=function(){
     state.checkedInToday=true;state.coins+=4;render();toast('+4 coins 🎯');return;}
   api('/api/checkin').then(function(r){
     if(r.body.user)applyUser(r.body.user);
-    toast(r.body.credited?'+4 coins 🎯':'Already checked in today');
+    if(r.body.error==='join_required'){updateGate();toast('Join both channels first 📣');}
+    else toast(r.body.credited?'+4 coins 🎯':'Already checked in today');
   }).catch(function(){toast('Network error');});
 };
 $('levelrow').onclick=function(){toast('Play Arrow Escape to earn level coins 🏹');};
@@ -178,10 +271,11 @@ $('withdraw').onclick=function(){
   api('/api/withdraw',{network:network,address:address}).then(function(r){
     if(r.body.user)applyUser(r.body.user);
     if(r.body.withdraw)$('wmsg').innerHTML='✅ Withdraw request sent ('+r.body.withdraw.usdt+' USDT via '+r.body.withdraw.network+'). Payout is processed after review.';
+    else if(r.body.error==='join_required'){$('wmsg').textContent='❌ Join both Telegram channels first.';updateGate();}
     else $('wmsg').textContent='❌ '+(r.body.error||'Withdraw failed');
   }).catch(function(){$('wmsg').textContent='❌ Network error';});
 };
-render();
+render();updateGate();
 })();
 </script>
 </body></html>

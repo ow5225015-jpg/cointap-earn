@@ -20,5 +20,9 @@ services:
         sync: false
       - key: BOT_USERNAME
         value: CoinTapEarn11Bot
+      - key: CHANNEL_MAIN
+        value: CoinTapEarnOfficial
+      - key: CHANNEL_PROOF
+        value: CoinTapPaymentProof
       - key: NODE_ENV
         value: production

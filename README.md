@@ -15,6 +15,7 @@ Node ≥ 18 runs.
 | Arrow level clear | +2 coins (20s cooldown, max 50/day) |
 | Referral | inviter earns **10% of friend's coin earnings forever** (fractional accumulator, no rounding loss) + **20 coin bonus** when friend reaches 20 total ads |
 | Withdraw | min **1000 coins (1 USDT)**, USDT on **TON / BEP20 / TRC20**, manual payout by Sami after review |
+| Join tasks | join each Telegram channel = **+10 coins**, once per channel |
 | User fees | **none, ever** |
 
 Ad revenue reality: Adsgram CPM is roughly $0.5–1.5 per 1000 views, so
@@ -42,6 +43,8 @@ the bot would owe money it never earned.
 | `DATA_FILE` | recommended | path to db.json on a **persistent** disk |
 | `ALLOW_DEV_AUTH` | local only | `1` enables fake dev users. **Never set in production** |
 | `AD_COOLDOWN_SECONDS` | no | default 25 |
+| `CHANNEL_MAIN` | yes | main channel @username without @ (default `CoinTapEarnOfficial`) |
+| `CHANNEL_PROOF` | yes | payment-proof channel @username without @ (default `CoinTapPaymentProof`) |
 
 ## Run locally
 
@@ -74,6 +77,24 @@ curl -X POST localhost:3000/api/me -H 'Content-Type: application/json' -d '{"dev
 3. Set `BOT_USERNAME` env to the chosen username so invite links are right.
    Invite links look like `https://t.me/<bot>?startapp=ref<telegramId>`;
    the `ref<id>` arrives as `start_param` and is applied on first `/api/me`.
+
+## Channel join-gate + join tasks
+
+Users must join **both** Telegram channels before they can earn or withdraw:
+the main channel (`CHANNEL_MAIN`, default @CoinTapEarnOfficial) and the
+payment-proof channel (`CHANNEL_PROOF`, default @CoinTapPaymentProof).
+The Mini App shows a join-gate screen first; the backend also enforces it —
+`/api/ad-claim`, `/api/checkin`, `/api/level-clear`, `/api/withdraw` (and the
+Adsgram reward callback) return `403 {error:"join_required"}` until both
+memberships verify. Each channel also has a one-time **+10 coin** join task
+in the Tasks list (`POST /api/task-claim`).
+
+⚠️ **The bot must be an ADMIN in both channels** or Telegram's
+`getChatMember` membership check will fail (users then see "could not
+verify" and stay gated). Setup: create both channels → channel settings →
+Administrators → add the bot as admin (no special permissions needed beyond
+being admin) → set `CHANNEL_MAIN` / `CHANNEL_PROOF` env to the exact
+@usernames if they differ from the defaults.
 
 ## Adsgram setup (Sami)
 
@@ -113,7 +134,9 @@ Auth: send Telegram `initData` in JSON body (`{"initData":"…"}`) or header
 | Endpoint | What |
 |---|---|
 | `GET /api/config` | rates, bot username, Adsgram block id |
-| `POST /api/me` | create/load user, apply referral, return profile |
+| `POST /api/me` | create/load user, apply referral, live channel-membership check, return profile |
+| `POST /api/join-check` | recheck both channel memberships, return joined flags (`mainStatus`/`proofStatus` null = unknown, retry) |
+| `POST /api/task-claim` | `{task:"main"\|"proof"}` verify membership live, credit +10 once (403 not joined, 409 already claimed, 503 unknown) |
 | `POST /api/ad-claim` | credit 1 coin (50/day cap, 25s cooldown) |
 | `GET /api/adsgram-reward?userid=[userId]&secret=…` | Adsgram server callback, same crediting |
 | `POST /api/checkin` | +4 once/day |
@@ -129,6 +152,9 @@ Auth: send Telegram `initData` in JSON body (`{"initData":"…"}`) or header
 - Ad crediting is rate-limited server-side (cap + cooldown) even if the
   client is modified; Adsgram callback needs the shared secret.
 - Referral only applies on first join, no self-referral, bonus paid once.
+- Join-gate is enforced server-side (not just UI): earning/withdraw endpoints
+  recheck membership live before blocking; task rewards verify membership at
+  claim time and pay once. Dev mode (`ALLOW_DEV_AUTH=1`) bypasses the gate.
 - Withdraws are manual-review; address format checked per network.
 - Known limits: a determined user can still farm with multiple Telegram
   accounts; watch the ledger/admin list for abuse before paying. Client

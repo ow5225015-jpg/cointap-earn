@@ -8,11 +8,14 @@
  *   withdraw min 1000 coins via USDT TON / BEP20 / TRC20, daily check-in +4,
  *   Arrow level clear +2, referral = 10% of friend's coin earnings forever
  *   + 20 coin bonus when friend has watched 20 ads total. No user fees, ever.
+ * Join-gate: users must join both Telegram channels (CHANNEL_MAIN +
+ *   CHANNEL_PROOF) before earning/withdrawing; each join task pays +10 once.
  *
  * Store: JSON file with atomic writes (MVP). Swap `store` below for a real DB
  * (Turso/libSQL or Postgres) before scaling — see README "Scaling".
  */
 const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +29,14 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const ADSGRAM_SECRET = process.env.ADSGRAM_SECRET || '';
 const ADSGRAM_BLOCK_ID = process.env.ADSGRAM_BLOCK_ID || '';
 const ALLOW_DEV_AUTH = process.env.ALLOW_DEV_AUTH === '1';
+// Telegram channels users must join before entering the app (join-gate +
+// join tasks). Usernames without @; env-configurable in case they differ.
+const CHANNEL_MAIN = String(process.env.CHANNEL_MAIN || 'CoinTapEarnOfficial').replace(/^@/, '');
+const CHANNEL_PROOF = String(process.env.CHANNEL_PROOF || 'CoinTapPaymentProof').replace(/^@/, '');
+const CHANNELS = {
+  main: { username: CHANNEL_MAIN, link: 'https://t.me/' + CHANNEL_MAIN },
+  proof: { username: CHANNEL_PROOF, link: 'https://t.me/' + CHANNEL_PROOF },
+};
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
 const PUBLIC_DIR = __dirname;
 
@@ -38,6 +49,7 @@ const REFERRAL_RATE = 0.10;          // 10% of friend's earnings, forever
 const REFERRAL_BONUS_COINS = 20;     // when friend reaches 20 total ads
 const REFERRAL_BONUS_ADS = 20;
 const WITHDRAW_MIN_COINS = 1000;     // = 1 USDT
+const JOIN_TASK_COINS = 10;          // per channel join task, once each
 const AD_COOLDOWN_MS = (parseFloat(process.env.AD_COOLDOWN_SECONDS || '25')) * 1000;
 const LEVEL_COOLDOWN_MS = 20 * 1000;
 const INITDATA_MAX_AGE_S = 24 * 60 * 60;
@@ -108,13 +120,20 @@ function getOrCreateUser(id, profile) {
       referralEarned: 0,      // lifetime referral coins earned (incl. fractional)
       friends: 0,             // users who joined via this user's link
       bonusPaid: false,       // 20-coin bonus already paid to this user's referrer
+      joinedMain: false, joinedProof: false,     // channel membership (join-gate)
+      claimedMain: false, claimedProof: false,   // join-task rewards claimed
       createdAt: nowISO(),
     };
     db.users[key] = u;
   } else if (profile) {
     if (profile.username) u.username = profile.username;
-    if (profile.first_name) u.firstName = profile.first_name;
+    if (profile.first_name) u.first_name = profile.first_name;
   }
+  // Migrate users created before the join-gate existed.
+  if (u.joinedMain === undefined) u.joinedMain = false;
+  if (u.joinedProof === undefined) u.joinedProof = false;
+  if (u.claimedMain === undefined) u.claimedMain = false;
+  if (u.claimedProof === undefined) u.claimedProof = false;
   return u;
 }
 function resetDaily(u) {
@@ -147,6 +166,9 @@ function publicUser(u) {
     adsToday: u.adsToday, maxAdsPerDay: MAX_ADS_PER_DAY, totalAds: u.totalAds,
     friends: u.friends, referralEarned: +u.referralEarned.toFixed(2),
     checkedInToday: u.lastCheckinDate === todayUTC(),
+    joinedMain: !!u.joinedMain, joinedProof: !!u.joinedProof,
+    claimedMain: !!u.claimedMain, claimedProof: !!u.claimedProof,
+    channels: CHANNELS, taskRewardCoins: JOIN_TASK_COINS,
     inviteLink: 'https://t.me/' + BOT_USERNAME + '?startapp=ref' + u.id,
   };
 }
@@ -204,6 +226,69 @@ function applyReferral(u, startParam) {
   u.referrerId = refId;
   db.users[refId].friends += 1;
   ledger(refId, 0, 'referral_joined', { friend: u.id });
+}
+
+// ---------- Telegram channel membership (join-gate) ----------
+// Returns true (joined), false (not joined) or null (unknown: no token /
+// API error / channel not found). Bot must be ADMIN in both channels for
+// getChatMember to work reliably.
+function checkMembership(channelUsername, userId) {
+  if (ALLOW_DEV_AUTH) return Promise.resolve(true); // never hard-block dev
+  if (!BOT_TOKEN) return Promise.resolve(null);
+  const pathQ = '/bot' + BOT_TOKEN + '/getChatMember?chat_id=' +
+    encodeURIComponent('@' + channelUsername) + '&user_id=' + encodeURIComponent(userId);
+  return new Promise((resolve) => {
+    const req = https.get({ hostname: 'api.telegram.org', path: pathQ, timeout: 5000 }, (resp) => {
+      let data = '';
+      resp.on('data', (c) => { data += c; if (data.length > 65536) req.destroy(); });
+      resp.on('end', () => {
+        let j = null;
+        try { j = JSON.parse(data); } catch (e) { /* ignore */ }
+        if (!j) return resolve(null);
+        if (j.ok && j.result) {
+          const st = j.result.status;
+          if (st === 'member' || st === 'administrator' || st === 'creator') return resolve(true);
+          if (st === 'restricted') return resolve(!!j.result.is_member);
+          return resolve(false); // left / kicked
+        }
+        const desc = String(j.description || '').toLowerCase();
+        if (desc.includes('user not found') || desc.includes('participant_id_invalid')) {
+          return resolve(false);
+        }
+        return resolve(null); // chat not found, bot not admin, rate limit, etc.
+      });
+    });
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
+  });
+}
+// Recheck both channels live; update stored flags only on a definite answer.
+async function refreshJoins(u) {
+  const [main, proof] = await Promise.all([
+    checkMembership(CHANNEL_MAIN, u.id),
+    checkMembership(CHANNEL_PROOF, u.id),
+  ]);
+  if (main !== null) u.joinedMain = main;
+  if (proof !== null) u.joinedProof = proof;
+  saveDb();
+  return { main, proof };
+}
+function gatePassed(u) {
+  return ALLOW_DEV_AUTH || (!!u.joinedMain && !!u.joinedProof);
+}
+// Server-side join-gate: earning/withdraw endpoints call this first. If the
+// stored flags say not joined, recheck live once (user may have just joined)
+// before blocking. Returns true if the request was blocked (403 sent).
+async function enforceJoinGate(u, res) {
+  if (gatePassed(u)) return false;
+  await refreshJoins(u);
+  if (gatePassed(u)) return false;
+  sendJson(res, 403, {
+    error: 'join_required',
+    message: 'Join both Telegram channels to use CoinTap Earn',
+    channels: CHANNELS, user: publicUser(u),
+  });
+  return true;
 }
 
 // ---------- core crediting paths ----------
@@ -318,11 +403,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         botUsername: BOT_USERNAME,
         adsgramBlockId: ADSGRAM_BLOCK_ID || null,
+        channels: CHANNELS,
+        taskRewardCoins: JOIN_TASK_COINS,
         rates: {
           maxAdsPerDay: MAX_ADS_PER_DAY, coinsPerAd: COINS_PER_AD,
           coinsPerUsdt: 1000, withdrawMinCoins: WITHDRAW_MIN_COINS,
           checkinCoins: CHECKIN_COINS, levelCoins: LEVEL_COINS,
           referralRate: REFERRAL_RATE, referralBonusCoins: REFERRAL_BONUS_COINS,
+          joinTaskCoins: JOIN_TASK_COINS,
         },
       });
     }
@@ -341,6 +429,10 @@ const server = http.createServer(async (req, res) => {
       const userid = url.searchParams.get('userid');
       if (!userid || !/^\d+$/.test(userid)) return sendJson(res, 400, { error: 'bad userid' });
       const u = getOrCreateUser(userid);
+      if (!gatePassed(u)) await refreshJoins(u);
+      if (!gatePassed(u)) {
+        return sendJson(res, 403, { error: 'join_required', credited: false, channels: CHANNELS });
+      }
       const result = creditAd(u, 'adsgram_callback');
       return sendJson(res, 200, Object.assign({ ok: true }, result, { user: publicUser(u) }));
     }
@@ -385,15 +477,61 @@ const server = http.createServer(async (req, res) => {
       if (isNew) applyReferral(u, auth.startParam);
 
       if (pathname === '/api/me') {
+        await refreshJoins(u); // live membership so the gate state is current
         saveDb();
         return sendJson(res, 200, { user: publicUser(u) });
       }
+      if (pathname === '/api/join-check') {
+        const status = await refreshJoins(u);
+        return sendJson(res, 200, {
+          joinedMain: !!u.joinedMain, joinedProof: !!u.joinedProof,
+          // null = membership unknown (no token / API error): frontend
+          // keeps the gate up and offers retry instead of unlocking.
+          mainStatus: status.main, proofStatus: status.proof,
+          gatePassed: gatePassed(u),
+          channels: CHANNELS, user: publicUser(u),
+        });
+      }
+      if (pathname === '/api/task-claim') {
+        const task = body.task;
+        if (task !== 'main' && task !== 'proof') {
+          return sendJson(res, 400, { error: "task must be 'main' or 'proof'" });
+        }
+        const claimedKey = task === 'main' ? 'claimedMain' : 'claimedProof';
+        const joinedKey = task === 'main' ? 'joinedMain' : 'joinedProof';
+        if (u[claimedKey]) {
+          return sendJson(res, 409, { credited: false, reason: 'already_claimed', task, user: publicUser(u) });
+        }
+        const member = await checkMembership(CHANNELS[task].username, u.id);
+        if (member === null) {
+          return sendJson(res, 503, {
+            credited: false, error: 'membership_unknown', task,
+            channel: CHANNELS[task], user: publicUser(u),
+          });
+        }
+        u[joinedKey] = member;
+        if (!member) {
+          saveDb();
+          return sendJson(res, 403, {
+            credited: false, error: 'not_joined', task,
+            channel: CHANNELS[task], user: publicUser(u),
+          });
+        }
+        u[claimedKey] = true;
+        creditCoins(u, JOIN_TASK_COINS, 'join_task_' + task, true);
+        saveDb();
+        return sendJson(res, 200, {
+          credited: true, task, coins: JOIN_TASK_COINS, user: publicUser(u),
+        });
+      }
       if (pathname === '/api/ad-claim') {
+        if (await enforceJoinGate(u, res)) return;
         const result = creditAd(u, 'client_claim');
         const status = result.credited ? 200 : (result.reason === 'cooldown' ? 429 : 409);
         return sendJson(res, status, Object.assign({}, result, { user: publicUser(u) }));
       }
       if (pathname === '/api/checkin') {
+        if (await enforceJoinGate(u, res)) return;
         resetDaily(u);
         if (u.lastCheckinDate === todayUTC()) {
           return sendJson(res, 409, { credited: false, reason: 'already_checked_in', user: publicUser(u) });
@@ -404,6 +542,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { credited: true, coins: CHECKIN_COINS, user: publicUser(u) });
       }
       if (pathname === '/api/level-clear') {
+        if (await enforceJoinGate(u, res)) return;
         resetDaily(u);
         const now = Date.now();
         if (u.levelCreditsToday >= MAX_LEVEL_CREDITS_PER_DAY) {
@@ -419,6 +558,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { credited: true, coins: LEVEL_COINS, user: publicUser(u) });
       }
       if (pathname === '/api/withdraw') {
+        if (await enforceJoinGate(u, res)) return;
         const network = normalizeNetwork(body.network);
         const address = String(body.address || '').trim();
         const amount = body.coins != null ? Math.floor(Number(body.coins)) : u.coins;
@@ -459,6 +599,8 @@ server.listen(PORT, () => {
   console.log('  dev auth:', ALLOW_DEV_AUTH ? 'ON (ALLOW_DEV_AUTH=1) — never in production' : 'off');
   console.log('  bot token:', BOT_TOKEN ? 'set' : 'MISSING (set BOT_TOKEN)');
   console.log('  adsgram block:', ADSGRAM_BLOCK_ID || 'not set (simulated ads)');
+  console.log('  channels (join-gate): @' + CHANNEL_MAIN + ' + @' + CHANNEL_PROOF +
+    ' (bot must be admin in both)');
   console.log('  data file:', DATA_FILE);
 });
 process.on('SIGTERM', () => { saveDbSync(); process.exit(0); });
