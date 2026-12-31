@@ -55,6 +55,8 @@ const REFERRAL_BONUS_COINS = 100;     // when friend becomes ACTIVE (both channe
 const REFERRAL_BONUS_ADS = 20;
 const WITHDRAW_MIN_COINS = 1000;     // = 1 USDT
 const WITHDRAW_INVITE_REQUIRED = 10; // active friends needed to unlock withdraw
+const STREAK_MILESTONES = { 3: 20, 7: 50, 14: 120, 30: 300 }; // day -> bonus coins
+const LEADERBOARD_PRIZES = [500, 300, 150]; // weekly top inviters #1/#2/#3
 const JOIN_TASK_COINS = 20;          // per channel join task, once each
 const AD_COOLDOWN_MS = (parseFloat(process.env.AD_COOLDOWN_SECONDS || '25')) * 1000;
 const LEVEL_COOLDOWN_MS = 20 * 1000;
@@ -86,8 +88,139 @@ function vipLevel(u) {
 }
 function referralRateFor(u) { return REFERRAL_RATE + vipLevel(u) * 0.0025; } // 10% -> 15% at VIP20
 
+// ---------- daily streak ----------
+// Consecutive UTC days with a check-in. Milestone bonus once per milestone
+// per streak run; missing a day resets the run (and milestone eligibility).
+function dateStrOffset(days) {
+  const d = new Date(); d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+function effectiveStreak(u) {
+  if (!u.streakLastDate) return 0;
+  return (u.streakLastDate === todayUTC() || u.streakLastDate === dateStrOffset(-1))
+    ? (u.streakDays || 0) : 0;
+}
+function streakInfo(u) {
+  const days = effectiveStreak(u);
+  let next = null;
+  for (const d of Object.keys(STREAK_MILESTONES).map(Number).sort((a, b) => a - b)) {
+    if (days < d) { next = { day: d, coins: STREAK_MILESTONES[d], daysLeft: d - days }; break; }
+  }
+  return { days, lastDate: u.streakLastDate || null, nextMilestone: next,
+    milestones: Object.keys(STREAK_MILESTONES).map((d) => ({ day: +d, coins: STREAK_MILESTONES[d] })) };
+}
+// Called on the day's check-in credit. Returns bonus coins credited (0 if none).
+function updateStreak(u) {
+  const t = todayUTC();
+  if (u.streakLastDate === t) return 0;
+  if (u.streakLastDate === dateStrOffset(-1)) u.streakDays = (u.streakDays || 0) + 1;
+  else { u.streakDays = 1; u.streakMilestonesPaid = []; }
+  u.streakLastDate = t;
+  const bonus = STREAK_MILESTONES[u.streakDays] || 0;
+  if (bonus && !u.streakMilestonesPaid.includes(u.streakDays)) {
+    u.streakMilestonesPaid.push(u.streakDays);
+    creditCoins(u, bonus, 'streak_bonus', true);
+    return bonus;
+  }
+  return 0;
+}
+
+// ---------- weekly leaderboard (Mon-Sun UTC) ----------
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+function weekStartMs(date) {
+  const d = date ? new Date(date) : new Date();
+  const day = (d.getUTCDay() + 6) % 7; // Mon=0
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day);
+}
+function weekKey(startMs) { return new Date(startMs).toISOString().slice(0, 10); }
+function maskName(u) {
+  const name = String(u.firstName || u.username || '').trim();
+  if (name.length >= 2) return name.slice(0, 2) + '***';
+  if (name.length === 1) return name + '***';
+  return 'User \u2022\u2022' + String(u.id).slice(-2);
+}
+const EARN_EXCLUDE = { admin_adjust: 1, withdraw_refund: 1 };
+function leaderboardBoards(startMs) {
+  const endMs = startMs + WEEK_MS;
+  const inviters = {}, earners = {};
+  for (const id in db.users) {
+    const f = db.users[id];
+    if (f.referrerId && f.activeAt && !f.banned && db.users[f.referrerId] && !db.users[f.referrerId].banned) {
+      const t = Date.parse(f.activeAt);
+      if (t >= startMs && t < endMs) inviters[f.referrerId] = (inviters[f.referrerId] || 0) + 1;
+    }
+  }
+  for (const l of db.ledger) {
+    if (!(l.delta > 0) || EARN_EXCLUDE[l.reason]) continue;
+    const t = Date.parse(l.createdAt);
+    if (t < startMs || t >= endMs) continue;
+    const u = db.users[l.userId];
+    if (!u || u.banned) continue;
+    earners[l.userId] = (earners[l.userId] || 0) + l.delta;
+  }
+  const board = (scores, field) => Object.keys(scores)
+    .map((id) => ({ userId: id, name: maskName(db.users[id]), [field]: scores[id] }))
+    .sort((a, b) => b[field] - a[field] || (a.userId < b.userId ? -1 : 1));
+  return { inviters: board(inviters, 'activeFriends'), earners: board(earners, 'coinsEarned') };
+}
+function leaderboardPayload(u) {
+  const startMs = weekStartMs();
+  const boards = leaderboardBoards(startMs);
+  const rankOf = (list) => {
+    if (!u) return null;
+    const i = list.findIndex((e) => e.userId === u.id);
+    return i < 0 ? null : i + 1;
+  };
+  const scoreOf = (list, field) => {
+    if (!u) return 0;
+    const e = list.find((x) => x.userId === u.id);
+    return e ? e[field] : 0;
+  };
+  return {
+    weekStart: weekKey(startMs), weekEnd: weekKey(startMs + 6 * 24 * 60 * 60 * 1000),
+    prizes: LEADERBOARD_PRIZES,
+    topInviters: boards.inviters.slice(0, 10),
+    topEarners: boards.earners.slice(0, 10),
+    you: u ? {
+      inviterRank: rankOf(boards.inviters), activeFriendsThisWeek: scoreOf(boards.inviters, 'activeFriends'),
+      earnerRank: rankOf(boards.earners), coinsEarnedThisWeek: scoreOf(boards.earners, 'coinsEarned'),
+    } : null,
+  };
+}
+// Pay previous week's top-3 inviters once (Mon settlement). Idempotent via
+// db.meta.lastSettledWeek + per-week/rank ledger check. First run only arms
+// the marker (no retroactive prizes for weeks before this feature).
+function settleLeaderboard() {
+  if (!db.meta || typeof db.meta !== 'object') db.meta = {};
+  const prevStart = weekStartMs() - WEEK_MS;
+  if (!db.meta.lastSettledWeek) {
+    db.meta.lastSettledWeek = weekKey(prevStart);
+    saveDb();
+    return [];
+  }
+  const paid = [];
+  let startMs = Date.parse(db.meta.lastSettledWeek + 'T00:00:00Z') + WEEK_MS;
+  for (let guard = 0; startMs <= prevStart && guard < 52; guard++, startMs += WEEK_MS) {
+    const key = weekKey(startMs);
+    const top = leaderboardBoards(startMs).inviters.slice(0, 3);
+    top.forEach((entry, i) => {
+      const already = db.ledger.some((l) => l.reason === 'leaderboard_prize' &&
+        l.meta && l.meta.week === key && l.meta.rank === i + 1);
+      if (already || !db.users[entry.userId]) return;
+      const winner = db.users[entry.userId];
+      winner.coins += LEADERBOARD_PRIZES[i];
+      ledger(winner.id, LEADERBOARD_PRIZES[i], 'leaderboard_prize',
+        { week: key, rank: i + 1, activeFriends: entry.activeFriends });
+      paid.push({ userId: winner.id, week: key, rank: i + 1, coins: LEADERBOARD_PRIZES[i] });
+    });
+    db.meta.lastSettledWeek = key;
+  }
+  if (paid.length || startMs > prevStart) saveDb();
+  return paid;
+}
+
 // ---------- store (JSON file, atomic writes) ----------
-let db = { users: {}, withdraws: [], ledger: [] };
+let db = { users: {}, withdraws: [], ledger: [], meta: {} };
 function loadDb() {
   try {
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
@@ -156,6 +289,8 @@ function getOrCreateUser(id, profile) {
       joinedMain: false, joinedProof: false,     // channel membership (join-gate)
       claimedMain: false, claimedProof: false,   // join-task rewards claimed
       banned: false,
+      streakDays: 0, streakLastDate: null, streakMilestonesPaid: [],
+      activeAt: null, // when this user first became an ACTIVE friend
       createdAt: nowISO(), lastSeenAt: nowISO(),
     };
     db.users[key] = u;
@@ -172,6 +307,13 @@ function getOrCreateUser(id, profile) {
   if (u.activeBonusPaid === undefined) u.activeBonusPaid = !!u.bonusPaid; // migrate old +20 flag
   if (u.lastSeenAt === undefined) u.lastSeenAt = u.createdAt || null;
   if (u.banned === undefined) u.banned = false;
+  if (u.streakDays === undefined) { // seed from last check-in so streaks survive deploy
+    u.streakDays = u.lastCheckinDate ? 1 : 0;
+    u.streakLastDate = u.lastCheckinDate || null;
+    u.streakMilestonesPaid = [];
+  }
+  if (!Array.isArray(u.streakMilestonesPaid)) u.streakMilestonesPaid = [];
+  if (u.activeAt === undefined) u.activeAt = isActiveFriend(u) ? (u.createdAt || null) : null;
   return u;
 }
 function resetDaily(u) {
@@ -201,6 +343,7 @@ function creditCoins(u, amount, reason, payReferral) {
 // Called after ad crediting, join refresh and join-task claim so whichever
 // condition completes last triggers it. Returns true if paid now.
 function maybeAwardActiveBonus(u) {
+  if (isActiveFriend(u) && !u.activeAt) { u.activeAt = nowISO(); saveDb(); }
   if (u.activeBonusPaid || !u.referrerId || !db.users[u.referrerId]) return false;
   if (!isActiveFriend(u)) return false;
   u.activeBonusPaid = true;
@@ -211,7 +354,7 @@ function maybeAwardActiveBonus(u) {
 // Auto-credit (Sami: no Claim buttons - coins go straight to balance).
 // Amounts credited by THIS request, so the frontend can toast once.
 function emptyAutoCredited() {
-  return { joinMain: 0, joinProof: 0, mining: 0, checkin: 0 };
+  return { joinMain: 0, joinProof: 0, mining: 0, checkin: 0, streakBonus: 0 };
 }
 // Join-task coins: credit +20 per channel as soon as membership is
 // confirmed, once ever per channel (claimed flags guard double credit).
@@ -238,6 +381,7 @@ function autoCreditDaily(u, auto) {
     u.lastCheckinDate = t;
     creditCoins(u, CHECKIN_COINS, 'daily_checkin', true);
     auto.checkin += CHECKIN_COINS;
+    auto.streakBonus += updateStreak(u);
   }
   if (u.lastMiningDate !== t) {
     const amount = MINING_COINS_BY_VIP[vipLevel(u)];
@@ -256,6 +400,7 @@ function publicUser(u, autoCredited) {
     adsToday: u.adsToday, maxAdsPerDay: MAX_ADS_PER_DAY, totalAds: u.totalAds,
     friends: u.friends, referralEarned: +u.referralEarned.toFixed(2),
     checkedInToday: u.lastCheckinDate === todayUTC(),
+    streak: streakInfo(u),
     vipLevel: vip, activeFriends: af, withdrawInviteRequired: WITHDRAW_INVITE_REQUIRED,
     nextVipFriends: vip >= VIP_MAX ? null : VIP_THRESHOLDS[vip + 1],
     vipPoints: af, // compat alias = active friends
@@ -589,8 +734,20 @@ const server = http.createServer(async (req, res) => {
           joinTaskCoins: JOIN_TASK_COINS,
           miningFreeCoins: MINING_COINS_BY_VIP[0],
           miningMaxCoins: MINING_COINS_BY_VIP[VIP_MAX], vipMax: VIP_MAX,
+          streakMilestones: STREAK_MILESTONES, leaderboardPrizes: LEADERBOARD_PRIZES,
         },
       });
+    }
+
+    if (pathname === '/api/leaderboard' && req.method === 'GET') {
+      settleLeaderboard();
+      const auth = authenticate(req, {});
+      let me = null;
+      if (!auth.error) {
+        me = getOrCreateUser(auth.profile.id, auth.profile);
+        me.lastSeenAt = nowISO();
+      }
+      return sendJson(res, 200, leaderboardPayload(me));
     }
 
     // Adsgram server reward callback:
@@ -629,6 +786,7 @@ const server = http.createServer(async (req, res) => {
             referralEarned: +Number(u.referralEarned || 0).toFixed(2),
             referrerId: u.referrerId || null,
             joinedMain: !!u.joinedMain, joinedProof: !!u.joinedProof, banned: !!u.banned,
+            streakDays: effectiveStreak(u), streakLastDate: u.streakLastDate || null,
             createdAt: u.createdAt || null, lastSeenAt: u.lastSeenAt || null,
           };
         }).sort((a, b) => b.coins - a.coins);
@@ -680,6 +838,7 @@ const server = http.createServer(async (req, res) => {
             miningCoins: MINING_COINS_BY_VIP[vip],
             minedToday: target.lastMiningDate === todayUTC(),
             checkedInToday: target.lastCheckinDate === todayUTC(),
+            streak: streakInfo(target),
             referralEarned: +Number(target.referralEarned || 0).toFixed(2),
             referralRate: +referralRateFor(target).toFixed(4),
             referrerId: target.referrerId || null,
@@ -785,7 +944,7 @@ const server = http.createServer(async (req, res) => {
 
       // Banned users can still load /api/me (frontend shows suspended
       // message) but every earning/withdraw endpoint is blocked.
-      if (u.banned && pathname !== '/api/me' && pathname !== '/api/join-check') {
+      if (u.banned && pathname !== '/api/me' && pathname !== '/api/join-check' && pathname !== '/api/leaderboard') {
         return sendJson(res, 403, {
           error: 'banned',
           message: 'Your account is suspended. Need help? Message support @' + SUPPORT_USERNAME,
@@ -793,7 +952,12 @@ const server = http.createServer(async (req, res) => {
           user: publicUser(u),
         });
       }
+      if (pathname === '/api/leaderboard') {
+        settleLeaderboard();
+        return sendJson(res, 200, Object.assign(leaderboardPayload(u), { user: publicUser(u) }));
+      }
       if (pathname === '/api/me') {
+        settleLeaderboard(); // Monday prize settlement check
         const st = await refreshJoins(u); // live membership + join auto-credit
         const autoCredited = st.autoCredited;
         autoCreditDaily(u, autoCredited); // mining + check-in, gate passed only
@@ -859,8 +1023,9 @@ const server = http.createServer(async (req, res) => {
         }
         u.lastCheckinDate = todayUTC();
         creditCoins(u, CHECKIN_COINS, 'daily_checkin', true);
+        const streakBonus = updateStreak(u);
         saveDb();
-        return sendJson(res, 200, { credited: true, coins: CHECKIN_COINS, user: publicUser(u) });
+        return sendJson(res, 200, { credited: true, coins: CHECKIN_COINS, streakBonus, user: publicUser(u) });
       }
       if (pathname === '/api/mining-claim') {
         if (await enforceJoinGate(u, res)) return;
@@ -939,6 +1104,7 @@ server.listen(PORT, () => {
   console.log('  channels (join-gate): @' + CHANNEL_MAIN + ' + @' + CHANNEL_PROOF +
     ' (bot must be admin in both)');
   console.log('  data file:', DATA_FILE);
+  try { settleLeaderboard(); } catch (e) { console.error('leaderboard settle error:', e.message); }
   setupBotWebhook().catch((e) => console.error('webhook setup error:', e.message));
 });
 process.on('SIGTERM', () => { saveDbSync(); process.exit(0); });

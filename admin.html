@@ -165,7 +165,7 @@
         <thead><tr>
           <th>User</th><th class="num">Coins</th><th class="num">Ads total</th>
           <th class="num">Ads today</th><th class="num">Friends</th><th class="num">Active</th>
-          <th>VIP</th><th>Joined</th><th>Last seen</th><th>Action</th>
+          <th>VIP</th><th class="num">Streak</th><th>Joined</th><th>Last seen</th><th>Action</th>
         </tr></thead>
         <tbody id="userBody"></tbody>
       </table><div class="empty hidden" id="userEmpty">No users match.</div></div>
@@ -279,6 +279,7 @@ function renderUsers(){
       '<td class="num">' + fmt(u.activeFriends) + '</td>' +
       '<td><span class="badge b-vip">VIP ' + fmt(u.vipLevel) + '</span>' +
         (u.banned ? ' <span class="badge b-banned">BANNED</span>' : '') + '</td>' +
+      '<td class="num">' + (u.streakDays ? '🔥 ' + fmt(u.streakDays) : '0') + '</td>' +
       '<td class="muted">' + fmtDate(u.createdAt) + '</td>' +
       '<td class="muted">' + fmtDate(u.lastSeenAt) + '</td>' +
       '<td><div class="actions">' +
@@ -410,6 +411,12 @@ function openDetail(uid){
         (u.nextVipFriends != null ? ' · next VIP at ' + fmt(u.nextVipFriends) : ' · max VIP') + '</span>') +
       kv('Referral earned', fmt(u.referralEarned) + ' coins<br><span class="muted" style="font-size:13px">rate ' +
         Math.round((u.referralRate || 0.1) * 10000) / 100 + '%</span>') +
+      kv('Daily streak', '🔥 ' + fmt(u.streak && u.streak.days) + ' days' +
+        '<br><span class="muted" style="font-size:13px">last: ' +
+        esc((u.streak && u.streak.lastDate) || 'never') +
+        (u.streak && u.streak.nextMilestone
+          ? ' · next +' + fmt(u.streak.nextMilestone.coins) + ' on day ' + fmt(u.streak.nextMilestone.day)
+          : '') + '</span>') +
       kv('Channels', 'Main: ' + (u.joinedMain ? 'joined ✓' : 'not joined') +
         '<br><span class="muted" style="font-size:13px">Proof: ' +
         (u.joinedProof ? 'joined ✓' : 'not joined') + ' · check-in today: ' +
