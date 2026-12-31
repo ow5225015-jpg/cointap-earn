@@ -202,7 +202,44 @@ function maybeAwardActiveBonus(u) {
   saveDb();
   return true;
 }
-function publicUser(u) {
+// Auto-credit (Sami: no Claim buttons - coins go straight to balance).
+// Amounts credited by THIS request, so the frontend can toast once.
+function emptyAutoCredited() {
+  return { joinMain: 0, joinProof: 0, mining: 0, checkin: 0 };
+}
+// Join-task coins: credit +20 per channel as soon as membership is
+// confirmed, once ever per channel (claimed flags guard double credit).
+function autoCreditJoinTasks(u, auto) {
+  if (u.joinedMain && !u.claimedMain) {
+    u.claimedMain = true;
+    creditCoins(u, JOIN_TASK_COINS, 'join_task_main', true);
+    auto.joinMain += JOIN_TASK_COINS;
+  }
+  if (u.joinedProof && !u.claimedProof) {
+    u.claimedProof = true;
+    creditCoins(u, JOIN_TASK_COINS, 'join_task_proof', true);
+    auto.joinProof += JOIN_TASK_COINS;
+  }
+}
+// Daily mining + check-in: auto-credit once per UTC day, only after the
+// join gate is passed (both channels joined) so nobody farms unjoined.
+function autoCreditDaily(u, auto) {
+  if (!gatePassed(u)) return;
+  resetDaily(u);
+  const t = todayUTC();
+  if (u.lastCheckinDate !== t) {
+    u.lastCheckinDate = t;
+    creditCoins(u, CHECKIN_COINS, 'daily_checkin', true);
+    auto.checkin += CHECKIN_COINS;
+  }
+  if (u.lastMiningDate !== t) {
+    const amount = MINING_COINS_BY_VIP[vipLevel(u)];
+    u.lastMiningDate = t;
+    creditCoins(u, amount, 'daily_mining', true);
+    auto.mining += amount;
+  }
+}
+function publicUser(u, autoCredited) {
   resetDaily(u);
   const vip = vipLevel(u);
   const af = activeFriends(u);
@@ -222,6 +259,7 @@ function publicUser(u) {
     joinedMain: !!u.joinedMain, joinedProof: !!u.joinedProof,
     claimedMain: !!u.claimedMain, claimedProof: !!u.claimedProof,
     channels: CHANNELS, taskRewardCoins: JOIN_TASK_COINS,
+    autoCredited: autoCredited || emptyAutoCredited(),
     inviteLink: 'https://t.me/' + BOT_USERNAME + '?startapp=ref' + u.id,
   };
 }
@@ -287,7 +325,7 @@ function applyReferral(u, startParam) {
 // getChatMember to work reliably.
 function checkMembership(channelUsername, userId) {
   if (ALLOW_DEV_AUTH) return Promise.resolve(true); // never hard-block dev
-  if (!BOT_TOKEN) return Promise.resolve({ ok: false, description: 'BOT_TOKEN not configured' });
+  if (!BOT_TOKEN) return Promise.resolve(null);
   const pathQ = '/bot' + BOT_TOKEN + '/getChatMember?chat_id=' +
     encodeURIComponent('@' + channelUsername) + '&user_id=' + encodeURIComponent(userId);
   return new Promise((resolve) => {
@@ -311,8 +349,8 @@ function checkMembership(channelUsername, userId) {
         return resolve(null); // chat not found, bot not admin, rate limit, etc.
       });
     });
-    req.on('timeout', () => { req.destroy(); resolve({ ok: false, description: 'network: timeout' }); });
-    req.on('error', (err) => resolve({ ok: false, description: 'network: ' + (err.code || err.message || 'error') }));
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
   });
 }
 // Recheck both channels live; update stored flags only on a definite answer.
@@ -323,9 +361,11 @@ async function refreshJoins(u) {
   ]);
   if (main !== null) u.joinedMain = main;
   if (proof !== null) u.joinedProof = proof;
+  const autoCredited = emptyAutoCredited();
+  autoCreditJoinTasks(u, autoCredited); // +20/channel straight to balance
   maybeAwardActiveBonus(u); // joining the 2nd channel may complete "active"
   saveDb();
-  return { main, proof };
+  return { main, proof, autoCredited };
 }
 function gatePassed(u) {
   return ALLOW_DEV_AUTH || (!!u.joinedMain && !!u.joinedProof);
@@ -618,9 +658,11 @@ const server = http.createServer(async (req, res) => {
       if (isNew) applyReferral(u, auth.startParam);
 
       if (pathname === '/api/me') {
-        await refreshJoins(u); // live membership so the gate state is current
+        const st = await refreshJoins(u); // live membership + join auto-credit
+        const autoCredited = st.autoCredited;
+        autoCreditDaily(u, autoCredited); // mining + check-in, gate passed only
         saveDb();
-        return sendJson(res, 200, { user: publicUser(u) });
+        return sendJson(res, 200, { user: publicUser(u, autoCredited) });
       }
       if (pathname === '/api/join-check') {
         const status = await refreshJoins(u);
@@ -630,7 +672,7 @@ const server = http.createServer(async (req, res) => {
           // keeps the gate up and offers retry instead of unlocking.
           mainStatus: status.main, proofStatus: status.proof,
           gatePassed: gatePassed(u),
-          channels: CHANNELS, user: publicUser(u),
+          channels: CHANNELS, user: publicUser(u, status.autoCredited),
         });
       }
       if (pathname === '/api/task-claim') {
@@ -641,7 +683,8 @@ const server = http.createServer(async (req, res) => {
         const claimedKey = task === 'main' ? 'claimedMain' : 'claimedProof';
         const joinedKey = task === 'main' ? 'joinedMain' : 'joinedProof';
         if (u[claimedKey]) {
-          return sendJson(res, 409, { credited: false, reason: 'already_claimed', task, user: publicUser(u) });
+          // Already auto-credited on join - harmless idempotent no-op.
+          return sendJson(res, 200, { credited: false, reason: 'already_credited', task, coins: 0, user: publicUser(u) });
         }
         const member = await checkMembership(CHANNELS[task].username, u.id);
         if (member === null) {
@@ -658,12 +701,12 @@ const server = http.createServer(async (req, res) => {
             channel: CHANNELS[task], user: publicUser(u),
           });
         }
-        u[claimedKey] = true;
-        creditCoins(u, JOIN_TASK_COINS, 'join_task_' + task, true);
+        const autoCredited = emptyAutoCredited();
+        autoCreditJoinTasks(u, autoCredited);
         maybeAwardActiveBonus(u);
         saveDb();
         return sendJson(res, 200, {
-          credited: true, task, coins: JOIN_TASK_COINS, user: publicUser(u),
+          credited: true, task, coins: JOIN_TASK_COINS, user: publicUser(u, autoCredited),
         });
       }
       if (pathname === '/api/ad-claim') {
