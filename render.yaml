@@ -1,0 +1,24 @@
+# Optional Render blueprint. NOTE: free web services have an EPHEMERAL disk —
+# data/db.json is lost on redeploy/restart. For real users attach a Render
+# persistent disk (paid) and set DATA_FILE to a path on it, or move the store
+# to Turso/Postgres first (see README "Scaling").
+services:
+  - type: web
+    name: arrow-earn
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server.js
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: ADSGRAM_SECRET
+        sync: false
+      - key: ADSGRAM_BLOCK_ID
+        sync: false
+      - key: BOT_USERNAME
+        value: CoinTapEarn11Bot
+      - key: NODE_ENV
+        value: production

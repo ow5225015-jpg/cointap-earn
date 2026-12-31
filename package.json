@@ -1,0 +1,9 @@
+{
+  "name": "arrow-earn-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arrow Earn Telegram Mini App backend (zero dependencies)",
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.js" }
+}

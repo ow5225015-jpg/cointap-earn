@@ -1,0 +1,465 @@
+'use strict';
+/*
+ * CoinTap Earn — Telegram Mini App backend (MVP)
+ * Zero npm dependencies: Node built-ins only (http, crypto, fs, path, url).
+ *
+ * Economy (agreed, honest rates — do not inflate):
+ *   max 50 rewarded ads / user / day, 1 ad = 1 coin, 1000 coins = 1 USDT,
+ *   withdraw min 1000 coins via USDT TON / BEP20 / TRC20, daily check-in +4,
+ *   Arrow level clear +2, referral = 10% of friend's coin earnings forever
+ *   + 20 coin bonus when friend has watched 20 ads total. No user fees, ever.
+ *
+ * Store: JSON file with atomic writes (MVP). Swap `store` below for a real DB
+ * (Turso/libSQL or Postgres) before scaling — see README "Scaling".
+ */
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { URL } = require('url');
+
+// ---------- config ----------
+const PORT = parseInt(process.env.PORT || '3000', 10);
+const BOT_TOKEN = process.env.BOT_TOKEN || '';
+const BOT_USERNAME = process.env.BOT_USERNAME || 'CoinTapEarn11Bot';
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
+const ADSGRAM_SECRET = process.env.ADSGRAM_SECRET || '';
+const ADSGRAM_BLOCK_ID = process.env.ADSGRAM_BLOCK_ID || '';
+const ALLOW_DEV_AUTH = process.env.ALLOW_DEV_AUTH === '1';
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
+const PUBLIC_DIR = __dirname;
+
+const MAX_ADS_PER_DAY = 50;
+const COINS_PER_AD = 1;
+const CHECKIN_COINS = 4;
+const LEVEL_COINS = 2;
+const MAX_LEVEL_CREDITS_PER_DAY = 50;
+const REFERRAL_RATE = 0.10;          // 10% of friend's earnings, forever
+const REFERRAL_BONUS_COINS = 20;     // when friend reaches 20 total ads
+const REFERRAL_BONUS_ADS = 20;
+const WITHDRAW_MIN_COINS = 1000;     // = 1 USDT
+const AD_COOLDOWN_MS = (parseFloat(process.env.AD_COOLDOWN_SECONDS || '25')) * 1000;
+const LEVEL_COOLDOWN_MS = 20 * 1000;
+const INITDATA_MAX_AGE_S = 24 * 60 * 60;
+
+// ---------- store (JSON file, atomic writes) ----------
+let db = { users: {}, withdraws: [], ledger: [] };
+function loadDb() {
+  try {
+    const raw = fs.readFileSync(DATA_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') db = Object.assign(db, parsed);
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.error('db load error:', e.message);
+  }
+}
+let saveTimer = null;
+function saveDb() {
+  // Debounced atomic write: write temp file in same dir, then rename.
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+      const tmp = DATA_FILE + '.tmp-' + process.pid;
+      fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+      fs.renameSync(tmp, DATA_FILE);
+    } catch (e) { console.error('db save error:', e.message); }
+  }, 50);
+}
+function saveDbSync() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+  const tmp = DATA_FILE + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+  fs.renameSync(tmp, DATA_FILE);
+}
+loadDb();
+
+// ---------- helpers ----------
+const todayUTC = () => new Date().toISOString().slice(0, 10);
+const nowISO = () => new Date().toISOString();
+function timingSafeEqualStr(a, b) {
+  const ba = Buffer.from(String(a)), bb = Buffer.from(String(b));
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+function ledger(userId, delta, reason, meta) {
+  db.ledger.push({
+    id: crypto.randomUUID(), userId: String(userId), delta,
+    reason, meta: meta || null, createdAt: nowISO(),
+  });
+  if (db.ledger.length > 200000) db.ledger = db.ledger.slice(-100000);
+}
+function getOrCreateUser(id, profile) {
+  const key = String(id);
+  let u = db.users[key];
+  if (!u) {
+    u = {
+      id: key,
+      username: (profile && profile.username) || null,
+      firstName: (profile && profile.first_name) || null,
+      coins: 0,               // spendable integer coins
+      adsToday: 0, adsDate: todayUTC(), totalAds: 0, lastAdAt: 0,
+      levelCreditsToday: 0, levelDate: todayUTC(), lastLevelAt: 0,
+      lastCheckinDate: null,
+      referrerId: null,       // who invited this user
+      referralAcc: 0,         // fractional 10% accumulator (no rounding loss)
+      referralEarned: 0,      // lifetime referral coins earned (incl. fractional)
+      friends: 0,             // users who joined via this user's link
+      bonusPaid: false,       // 20-coin bonus already paid to this user's referrer
+      createdAt: nowISO(),
+    };
+    db.users[key] = u;
+  } else if (profile) {
+    if (profile.username) u.username = profile.username;
+    if (profile.first_name) u.firstName = profile.first_name;
+  }
+  return u;
+}
+function resetDaily(u) {
+  const t = todayUTC();
+  if (u.adsDate !== t) { u.adsDate = t; u.adsToday = 0; }
+  if (u.levelDate !== t) { u.levelDate = t; u.levelCreditsToday = 0; }
+}
+// Credit coins to a user; optionally pay their referrer 10% (fractional acc).
+function creditCoins(u, amount, reason, payReferral) {
+  u.coins += amount;
+  ledger(u.id, amount, reason);
+  if (payReferral && u.referrerId && db.users[u.referrerId]) {
+    const ref = db.users[u.referrerId];
+    const share = amount * REFERRAL_RATE;
+    ref.referralAcc += share;
+    ref.referralEarned += share;
+    const whole = Math.floor(ref.referralAcc + 1e-9);
+    if (whole >= 1) {
+      ref.referralAcc -= whole;
+      ref.coins += whole;
+      ledger(ref.id, whole, 'referral_share', { from: u.id, via: reason });
+    }
+  }
+}
+function publicUser(u) {
+  resetDaily(u);
+  return {
+    id: u.id, username: u.username, firstName: u.firstName,
+    coins: u.coins, usdt: +(u.coins / 1000).toFixed(4),
+    adsToday: u.adsToday, maxAdsPerDay: MAX_ADS_PER_DAY, totalAds: u.totalAds,
+    friends: u.friends, referralEarned: +u.referralEarned.toFixed(2),
+    checkedInToday: u.lastCheckinDate === todayUTC(),
+    inviteLink: 'https://t.me/' + BOT_USERNAME + '?startapp=ref' + u.id,
+  };
+}
+
+// ---------- Telegram initData validation ----------
+function validateInitData(initData) {
+  if (!BOT_TOKEN) return { error: 'BOT_TOKEN not configured on server' };
+  if (!initData || typeof initData !== 'string') return { error: 'missing initData' };
+  const params = new URLSearchParams(initData);
+  const hash = params.get('hash');
+  if (!hash) return { error: 'missing hash' };
+  params.delete('hash');
+  const pairs = [];
+  for (const [k, v] of params.entries()) pairs.push(k + '=' + v);
+  pairs.sort();
+  const dataCheckString = pairs.join('\n');
+  const secretKey = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
+  const computed = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+  if (!timingSafeEqualStr(computed, hash)) return { error: 'invalid initData signature' };
+  const authDate = parseInt(params.get('auth_date') || '0', 10);
+  if (!authDate || Math.abs(Date.now() / 1000 - authDate) > INITDATA_MAX_AGE_S) {
+    return { error: 'initData expired' };
+  }
+  let user = null;
+  try { user = JSON.parse(params.get('user') || 'null'); } catch (e) { /* ignore */ }
+  if (!user || !user.id) return { error: 'no user in initData' };
+  return { user, startParam: params.get('start_param') || null };
+}
+
+// Resolve authenticated user from request body/headers. Returns {user} or {error,status}.
+function authenticate(req, body) {
+  const initData = (body && body.initData) || req.headers['x-telegram-init-data'];
+  if (initData) {
+    const v = validateInitData(initData);
+    if (v.error) return { error: v.error, status: 401 };
+    return { profile: v.user, startParam: v.startParam };
+  }
+  if (ALLOW_DEV_AUTH) {
+    const devId = (body && body.devUserId) || req.headers['x-dev-user-id'];
+    if (devId) {
+      return {
+        profile: { id: devId, username: 'dev' + devId, first_name: 'Dev' },
+        startParam: (body && body.startParam) || null,
+      };
+    }
+  }
+  return { error: 'unauthorized: send Telegram initData', status: 401 };
+}
+function applyReferral(u, startParam) {
+  if (u.referrerId || !startParam) return;
+  const m = /^ref(\d+)$/.exec(String(startParam).trim());
+  if (!m) return;
+  const refId = m[1];
+  if (refId === u.id || !db.users[refId]) return;
+  u.referrerId = refId;
+  db.users[refId].friends += 1;
+  ledger(refId, 0, 'referral_joined', { friend: u.id });
+}
+
+// ---------- core crediting paths ----------
+function creditAd(u, source) {
+  resetDaily(u);
+  const now = Date.now();
+  if (u.adsToday >= MAX_ADS_PER_DAY) {
+    return { credited: false, reason: 'daily_cap', adsToday: u.adsToday };
+  }
+  if (now - (u.lastAdAt || 0) < AD_COOLDOWN_MS) {
+    return {
+      credited: false, reason: 'cooldown',
+      retryAfterSeconds: Math.ceil((AD_COOLDOWN_MS - (now - u.lastAdAt)) / 1000),
+      adsToday: u.adsToday,
+    };
+  }
+  u.lastAdAt = now;
+  u.adsToday += 1;
+  u.totalAds += 1;
+  creditCoins(u, COINS_PER_AD, 'ad_reward', true);
+  // Referral bonus: friend reached 20 total ads -> inviter +20 (once).
+  let bonusPaidNow = false;
+  if (!u.bonusPaid && u.totalAds >= REFERRAL_BONUS_ADS && u.referrerId && db.users[u.referrerId]) {
+    u.bonusPaid = true;
+    bonusPaidNow = true;
+    creditCoins(db.users[u.referrerId], REFERRAL_BONUS_COINS, 'referral_bonus', false);
+  }
+  saveDb();
+  return { credited: true, source, adsToday: u.adsToday, totalAds: u.totalAds, bonusPaidNow };
+}
+
+// ---------- http plumbing ----------
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Token, X-Telegram-Init-Data, X-Dev-User-Id',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  });
+  res.end(body);
+}
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (chunk) => {
+      data += chunk;
+      if (data.length > 65536) req.destroy();
+    });
+    req.on('end', () => {
+      if (!data) return resolve({});
+      try { resolve(JSON.parse(data)); } catch (e) { resolve({}); }
+    });
+    req.on('error', () => resolve({}));
+  });
+}
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
+};
+function serveStatic(req, res, pathname) {
+  let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const filePath = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end('forbidden'); }
+  fs.readFile(filePath, (err, content) => {
+    if (err) {
+      // SPA fallback to index.html
+      fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, index) => {
+        if (e2) { res.writeHead(404); return res.end('not found'); }
+        res.writeHead(200, { 'Content-Type': MIME['.html'] });
+        res.end(index);
+      });
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' });
+    res.end(content);
+  });
+}
+function requireAdmin(req, res) {
+  if (!ADMIN_TOKEN) { sendJson(res, 503, { error: 'ADMIN_TOKEN not configured' }); return false; }
+  const token = req.headers['x-admin-token'] || '';
+  if (!timingSafeEqualStr(token, ADMIN_TOKEN)) {
+    sendJson(res, 401, { error: 'bad admin token' }); return false;
+  }
+  return true;
+}
+const NETWORKS = {
+  TON: /^[A-Za-z0-9_-]{40,60}$/,
+  BEP20: /^0x[a-fA-F0-9]{40}$/,
+  TRC20: /^T[a-zA-Z0-9]{33}$/,
+};
+function normalizeNetwork(raw) {
+  const s = String(raw || '').toUpperCase();
+  if (s.includes('BEP20') || s.includes('BSC')) return 'BEP20';
+  if (s.includes('TRC20') || s.includes('TRON')) return 'TRC20';
+  if (s.includes('TON')) return 'TON';
+  return null;
+}
+
+// ---------- routes ----------
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const pathname = url.pathname;
+  if (req.method === 'OPTIONS') return sendJson(res, 204, {});
+
+  try {
+    if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
+
+    if (pathname === '/api/config' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        botUsername: BOT_USERNAME,
+        adsgramBlockId: ADSGRAM_BLOCK_ID || null,
+        rates: {
+          maxAdsPerDay: MAX_ADS_PER_DAY, coinsPerAd: COINS_PER_AD,
+          coinsPerUsdt: 1000, withdrawMinCoins: WITHDRAW_MIN_COINS,
+          checkinCoins: CHECKIN_COINS, levelCoins: LEVEL_COINS,
+          referralRate: REFERRAL_RATE, referralBonusCoins: REFERRAL_BONUS_COINS,
+        },
+      });
+    }
+
+    // Adsgram server reward callback:
+    //   GET /api/adsgram-reward?userid=[userId]&secret=ADSGRAM_SECRET
+    // Adsgram replaces [userId] with the Telegram user id. Same crediting
+    // path as /api/ad-claim; the 25s cooldown dedupes client+server double
+    // credit for the same ad view.
+    if (pathname === '/api/adsgram-reward' && req.method === 'GET') {
+      if (!ADSGRAM_SECRET) return sendJson(res, 503, { error: 'ADSGRAM_SECRET not configured' });
+      const secret = url.searchParams.get('secret') || '';
+      if (!timingSafeEqualStr(secret, ADSGRAM_SECRET)) {
+        return sendJson(res, 401, { error: 'bad secret' });
+      }
+      const userid = url.searchParams.get('userid');
+      if (!userid || !/^\d+$/.test(userid)) return sendJson(res, 400, { error: 'bad userid' });
+      const u = getOrCreateUser(userid);
+      const result = creditAd(u, 'adsgram_callback');
+      return sendJson(res, 200, Object.assign({ ok: true }, result, { user: publicUser(u) }));
+    }
+
+    if (pathname.startsWith('/api/admin/')) {
+      if (!requireAdmin(req, res)) return;
+      if (pathname === '/api/admin/withdraws' && req.method === 'GET') {
+        const status = url.searchParams.get('status');
+        const list = db.withdraws.filter((w) => !status || w.status === status);
+        return sendJson(res, 200, { withdraws: list });
+      }
+      const m = /^\/api\/admin\/withdraws\/([^/]+)\/status$/.exec(pathname);
+      if (m && req.method === 'POST') {
+        const body = await readBody(req);
+        const w = db.withdraws.find((x) => x.id === m[1]);
+        if (!w) return sendJson(res, 404, { error: 'withdraw not found' });
+        if (w.status !== 'pending') return sendJson(res, 409, { error: 'already ' + w.status });
+        if (body.status !== 'paid' && body.status !== 'rejected') {
+          return sendJson(res, 400, { error: "status must be 'paid' or 'rejected'" });
+        }
+        w.status = body.status;
+        w.resolvedAt = nowISO();
+        if (body.status === 'rejected') {
+          const u = getOrCreateUser(w.userId);
+          u.coins += w.coins;
+          ledger(u.id, w.coins, 'withdraw_refund', { withdrawId: w.id });
+        } else {
+          ledger(w.userId, 0, 'withdraw_paid', { withdrawId: w.id, coins: w.coins });
+        }
+        saveDb();
+        return sendJson(res, 200, { withdraw: w });
+      }
+      return sendJson(res, 404, { error: 'unknown admin route' });
+    }
+
+    if (pathname.startsWith('/api/') && req.method === 'POST') {
+      const body = await readBody(req);
+      const auth = authenticate(req, body);
+      if (auth.error) return sendJson(res, auth.status || 401, { error: auth.error });
+      const isNew = !db.users[String(auth.profile.id)];
+      const u = getOrCreateUser(auth.profile.id, auth.profile);
+      if (isNew) applyReferral(u, auth.startParam);
+
+      if (pathname === '/api/me') {
+        saveDb();
+        return sendJson(res, 200, { user: publicUser(u) });
+      }
+      if (pathname === '/api/ad-claim') {
+        const result = creditAd(u, 'client_claim');
+        const status = result.credited ? 200 : (result.reason === 'cooldown' ? 429 : 409);
+        return sendJson(res, status, Object.assign({}, result, { user: publicUser(u) }));
+      }
+      if (pathname === '/api/checkin') {
+        resetDaily(u);
+        if (u.lastCheckinDate === todayUTC()) {
+          return sendJson(res, 409, { credited: false, reason: 'already_checked_in', user: publicUser(u) });
+        }
+        u.lastCheckinDate = todayUTC();
+        creditCoins(u, CHECKIN_COINS, 'daily_checkin', true);
+        saveDb();
+        return sendJson(res, 200, { credited: true, coins: CHECKIN_COINS, user: publicUser(u) });
+      }
+      if (pathname === '/api/level-clear') {
+        resetDaily(u);
+        const now = Date.now();
+        if (u.levelCreditsToday >= MAX_LEVEL_CREDITS_PER_DAY) {
+          return sendJson(res, 409, { credited: false, reason: 'daily_cap', user: publicUser(u) });
+        }
+        if (now - (u.lastLevelAt || 0) < LEVEL_COOLDOWN_MS) {
+          return sendJson(res, 429, { credited: false, reason: 'cooldown', user: publicUser(u) });
+        }
+        u.lastLevelAt = now;
+        u.levelCreditsToday += 1;
+        creditCoins(u, LEVEL_COINS, 'arrow_level_clear', true);
+        saveDb();
+        return sendJson(res, 200, { credited: true, coins: LEVEL_COINS, user: publicUser(u) });
+      }
+      if (pathname === '/api/withdraw') {
+        const network = normalizeNetwork(body.network);
+        const address = String(body.address || '').trim();
+        const amount = body.coins != null ? Math.floor(Number(body.coins)) : u.coins;
+        if (!network) return sendJson(res, 400, { error: 'network must be TON, BEP20 or TRC20' });
+        if (!NETWORKS[network].test(address)) {
+          return sendJson(res, 400, { error: 'address format does not look like a ' + network + ' address' });
+        }
+        if (!Number.isFinite(amount) || amount < WITHDRAW_MIN_COINS) {
+          return sendJson(res, 400, { error: 'minimum withdraw is ' + WITHDRAW_MIN_COINS + ' coins (1 USDT)' });
+        }
+        if (amount > u.coins) {
+          return sendJson(res, 400, { error: 'insufficient balance', coins: u.coins });
+        }
+        u.coins -= amount;
+        const w = {
+          id: crypto.randomUUID(), userId: u.id, coins: amount,
+          usdt: +(amount / 1000).toFixed(4), network, address,
+          status: 'pending', createdAt: nowISO(), resolvedAt: null,
+        };
+        db.withdraws.push(w);
+        ledger(u.id, -amount, 'withdraw_request', { withdrawId: w.id, network });
+        saveDb();
+        return sendJson(res, 200, { withdraw: w, user: publicUser(u) });
+      }
+      return sendJson(res, 404, { error: 'unknown api route' });
+    }
+
+    if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'unknown api route' });
+    return serveStatic(req, res, pathname);
+  } catch (e) {
+    console.error('request error:', e);
+    return sendJson(res, 500, { error: 'internal error' });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log('CoinTap Earn server listening on :' + PORT);
+  console.log('  dev auth:', ALLOW_DEV_AUTH ? 'ON (ALLOW_DEV_AUTH=1) — never in production' : 'off');
+  console.log('  bot token:', BOT_TOKEN ? 'set' : 'MISSING (set BOT_TOKEN)');
+  console.log('  adsgram block:', ADSGRAM_BLOCK_ID || 'not set (simulated ads)');
+  console.log('  data file:', DATA_FILE);
+});
+process.on('SIGTERM', () => { saveDbSync(); process.exit(0); });
+process.on('SIGINT', () => { saveDbSync(); process.exit(0); });

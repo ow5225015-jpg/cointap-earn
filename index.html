@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>CoinTap Earn</title><style>body{margin:0;background:#07031f;display:flex;align-items:center;justify-content:center;min-height:100vh}</style><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="https://sad.adsgram.ai/js/sad.min.js"></script></head><body>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.eb{position:relative;width:100%;max-width:430px;margin:0 auto;border-radius:22px;overflow:hidden;background:radial-gradient(ellipse 90% 40% at 85% 0%,rgba(255,46,166,.35),transparent 60%),radial-gradient(ellipse 80% 36% at 8% 10%,rgba(0,245,255,.28),transparent 60%),linear-gradient(180deg,#1b0b4d,#2b065e 55%,#07031f);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;box-shadow:0 18px 50px rgba(80,0,200,.45);user-select:none;padding:18px 16px 14px;min-height:600px}
+.eb h1{margin:0;text-align:center;font-size:32px;font-weight:1000;background:linear-gradient(90deg,#00f5ff,#7c3aed,#ff2ea6,#ffd93d,#00f5ff);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ebshine 3.2s linear infinite}
+@keyframes ebshine{to{background-position:220% 0}}
+.eb .sub{text-align:center;font-size:12.5px;color:#e9e4ff;margin:5px 0 14px}
+.eb .card{background:rgba(10,4,40,.55);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:16px;margin-bottom:12px;backdrop-filter:blur(4px)}
+.eb .bal{font-size:40px;font-weight:1000;line-height:1.05}
+.eb .bal small{font-size:16px;color:#ffd93d}
+.eb .muted{color:#cfc6ff;font-size:13px}
+.eb .prog{height:10px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden;margin:10px 0 6px}
+.eb .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00f5ff,#39ff88,#ffd93d);transition:width .4s}
+.eb .btn{width:100%;border:0;border-radius:999px;padding:16px;font-size:17px;font-weight:1000;color:#fff;background:linear-gradient(90deg,#ff2ea6,#7c3aed);box-shadow:0 8px 26px rgba(255,46,166,.5);cursor:pointer}
+.eb .btn.alt{background:linear-gradient(90deg,#00c2ff,#0077ff);box-shadow:0 8px 26px rgba(0,160,255,.4)}
+.eb .btn:active{transform:scale(.97)}
+.eb .btn:disabled{opacity:.45}
+.eb .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.eb .row:last-child{border-bottom:0}
+.eb .tag{background:rgba(57,255,136,.16);color:#39ff88;border:1px solid rgba(57,255,136,.45);border-radius:999px;padding:4px 11px;font-weight:900;font-size:12.5px;white-space:nowrap}
+.eb .tabs{display:flex;gap:8px;margin-top:4px}
+.eb .tab{flex:1;text-align:center;padding:11px 4px;border-radius:14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);font-weight:900;font-size:13.5px;cursor:pointer}
+.eb .tab.sel{background:linear-gradient(90deg,#ff2ea6,#7c3aed);border-color:transparent}
+.eb .hidden{display:none!important}
+.eb input,.eb select{width:100%;padding:13px;border-radius:13px;border:1px solid rgba(255,255,255,.3);background:rgba(6,1,28,.7);color:#fff;font-size:14px;margin:7px 0 11px}
+.eb .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,rgba(124,58,237,.3),rgba(4,0,24,.85) 78%);z-index:3}
+.eb .adbox{width:84%;border-radius:18px;padding:26px 18px;background:linear-gradient(160deg,#1b0b45,#0a1e5e);border:1px solid rgba(255,255,255,.25)}
+.eb .big{font-size:48px;font-weight:1000}
+.eb .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:16px}
+.eb .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00f5ff,#ff2ea6)}
+.eb .toast{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:rgba(6,1,28,.92);border:1px solid rgba(57,255,136,.6);color:#39ff88;font-weight:900;border-radius:999px;padding:10px 18px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:4}
+</style>
+<div class="eb">
+<h1>COINTAP EARN</h1>
+<div class="sub">Watch ads • Earn coins • Withdraw USDT • Telegram Mini App</div>
+<div class="card">
+<div class="muted">YOUR BALANCE</div>
+<div class="bal"><span id="coins">0</span> <small>coins</small></div>
+<div class="muted">= <b id="usdt" style="color:#39ff88">0.0000 USDT</b> &nbsp;•&nbsp; 1,000 coins = 1 USDT</div>
+<div class="prog"><i id="prog"></i></div>
+<div class="muted" id="adcount">Ads today: 0 / 50</div>
+</div>
+
+<div id="page-earn">
+<button class="btn" id="watch">▶ Watch ad — earn 1 coin</button>
+<div class="card" style="margin-top:12px">
+<div class="row" id="checkin" style="cursor:pointer"><div>🎯 Daily check-in <span class="muted">(tap)</span></div><span class="tag">+4 coins</span></div>
+<div class="row" id="levelrow" style="cursor:pointer"><div>🏹 Clear Arrow level</div><span class="tag">+2 coins</span></div>
+<div class="row"><div>👥 Friend watches 20 ads</div><span class="tag">+20 coins</span></div>
+<div class="row"><div>💸 Referral earnings</div><span class="tag">10% forever</span></div>
+</div>
+</div>
+
+<div id="page-invite" class="hidden">
+<div class="card">
+<div style="font-weight:1000;font-size:17px">Invite friends 👥</div>
+<p class="muted" style="line-height:1.5">You earn <b style="color:#39ff88">10% of everything your friends earn</b>, forever. Plus <b style="color:#ffd93d">+20 coins</b> when a friend watches 20 ads.</p>
+<input id="link" readonly value="https://t.me/CoinTapEarn11Bot?start=ref123">
+<button class="btn alt" id="copy">Copy invite link</button>
+<div class="row" style="margin-top:8px"><div>Example: 100 active friends</div><b style="color:#ffd93d">≈500 coins/day</b></div>
+<div class="row"><div>Friends invited</div><b id="friends">0</b></div>
+<div class="row"><div>Referral earned</div><b style="color:#39ff88" id="refearn">0 coins</b></div>
+</div>
+</div>
+
+<div id="page-wallet" class="hidden">
+<div class="card">
+<div style="font-weight:1000;font-size:17px">Withdraw USDT 💸</div>
+<p class="muted">Minimum 1,000 coins (1 USDT). Network fee is deducted from the payout.</p>
+<label class="muted">Network</label>
+<select id="net"><option>USDT — TON</option><option>USDT — BEP20 (BSC)</option><option>USDT — TRC20 (Tron)</option></select>
+<label class="muted">Your wallet address</label>
+<input id="addr" placeholder="Paste USDT address">
+<button class="btn" id="withdraw">Withdraw</button>
+<div class="muted" id="wmsg" style="margin-top:10px"></div>
+</div>
+</div>
+
+<div class="tabs">
+<div class="tab sel" data-page="earn">▶ Earn</div>
+<div class="tab" data-page="invite">👥 Invite</div>
+<div class="tab" data-page="wallet">💸 Wallet</div>
+</div>
+<div class="toast" id="toast">+5 coins</div>
+<div class="overlay hidden" id="ad">
+<div class="adbox"><div style="font-size:12px;font-weight:800;letter-spacing:2px">REWARDED AD (TEST)</div><div class="big" id="adcount2" style="margin:14px 0">3</div><p class="muted">Real Adsgram ad will play here.</p><div class="bar"><i id="adbar"></i></div></div>
+</div>
+</div>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var MAXADS=50, PERAD=1;
+var tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
+var initData=(tg&&tg.initData)?tg.initData:'';
+var apiMode=!!initData;           // inside Telegram -> real backend
+var config={adsgramBlockId:null,botUsername:'CoinTapEarn11Bot'};
+var state={coins:0,adsToday:0,friends:0,referralEarned:0,inviteLink:'https://t.me/CoinTapEarn11Bot?startapp=ref123',checkedInToday:false};
+if(tg){try{tg.ready();tg.expand();}catch(e){}}
+
+function render(){
+  $('coins').textContent=Math.floor(state.coins).toLocaleString();
+  $('usdt').textContent=(state.coins/1000).toFixed(4)+' USDT';
+  $('adcount').textContent='Ads today: '+state.adsToday+' / '+MAXADS+(apiMode?'':'  •  demo mode');
+  $('prog').style.width=(state.adsToday/MAXADS*100)+'%';
+  $('watch').disabled=state.adsToday>=MAXADS;
+  $('watch').textContent=state.adsToday>=MAXADS?'Daily limit reached — come back tomorrow':'▶ Watch ad — earn 1 coin';
+  $('friends').textContent=state.friends;
+  $('refearn').textContent=(Math.round(state.referralEarned*100)/100)+' coins';
+  if(state.inviteLink)$('link').value=state.inviteLink;
+}
+function toast(msg){var t=$('toast');t.textContent=msg;t.style.opacity=1;setTimeout(function(){t.style.opacity=0;},1800);}
+function applyUser(u){if(!u)return;state.coins=u.coins;state.adsToday=u.adsToday;
+  state.friends=u.friends;state.referralEarned=u.referralEarned;
+  state.inviteLink=u.inviteLink;state.checkedInToday=u.checkedInToday;render();}
+function api(path,body){
+  return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(Object.assign({initData:initData},body||{}))})
+    .then(function(r){return r.json().then(function(j){return{status:r.status,body:j};});});
+}
+function refresh(){if(!apiMode){render();return;}
+  api('/api/me').then(function(r){if(r.body.user)applyUser(r.body.user);}).catch(function(){});}
+
+fetch('/api/config').then(function(r){return r.json();}).then(function(c){config=c;}).catch(function(){})
+  .then(refresh);
+
+document.querySelectorAll('.eb .tab').forEach(function(tab){tab.onclick=function(){
+  document.querySelectorAll('.eb .tab').forEach(function(x){x.classList.remove('sel');});tab.classList.add('sel');
+  ['earn','invite','wallet'].forEach(function(p){$('page-'+p).classList.toggle('hidden',p!==tab.dataset.page);});};});
+
+function simulatedAd(done){
+  $('ad').classList.remove('hidden');var n=3;$('adcount2').textContent=n;$('adbar').style.width='0%';
+  var iv=setInterval(function(){n--;$('adbar').style.width=((3-n)/3*100)+'%';
+    if(n<=0){clearInterval(iv);$('ad').classList.add('hidden');done();}
+    else $('adcount2').textContent=n;},1000);
+}
+function claimAd(){
+  if(!apiMode){state.adsToday++;state.coins+=PERAD;render();toast('+1 coin 🎉');return;}
+  api('/api/ad-claim').then(function(r){
+    if(r.body.user)applyUser(r.body.user);
+    if(r.body.credited)toast('+1 coin 🎉');
+    else if(r.body.reason==='cooldown'){toast('Ad credited ✓');refresh();}
+    else if(r.body.reason==='daily_cap')toast('Daily limit reached');
+    else toast('Could not credit ad');
+  }).catch(function(){toast('Network error');});
+}
+$('watch').onclick=function(){
+  if(state.adsToday>=MAXADS)return;
+  // Real Adsgram rewarded ad when a block id is configured on the server.
+  // Adsgram also fires the server Reward URL; the backend 25s cooldown
+  // dedupes so the same view is never credited twice.
+  if(config.adsgramBlockId&&window.Adsgram){
+    try{
+      var controller=window.Adsgram.init({blockId:config.adsgramBlockId});
+      controller.show().then(claimAd).catch(function(){toast('Ad not completed');});
+      return;
+    }catch(e){/* fall through to simulated */}
+  }
+  simulatedAd(claimAd);
+};
+$('checkin').onclick=function(){
+  if(!apiMode){if(state.checkedInToday){toast('Already checked in today');return;}
+    state.checkedInToday=true;state.coins+=4;render();toast('+4 coins 🎯');return;}
+  api('/api/checkin').then(function(r){
+    if(r.body.user)applyUser(r.body.user);
+    toast(r.body.credited?'+4 coins 🎯':'Already checked in today');
+  }).catch(function(){toast('Network error');});
+};
+$('levelrow').onclick=function(){toast('Play Arrow Escape to earn level coins 🏹');};
+$('copy').onclick=function(){var i=$('link');i.select();
+  try{navigator.clipboard.writeText(i.value);}catch(e){}toast('Invite link copied');};
+$('withdraw').onclick=function(){
+  var network=$('net').value,address=$('addr').value.trim();
+  if(!apiMode){
+    if(state.coins<1000){$('wmsg').innerHTML='❌ You need <b>1,000 coins</b> (1 USDT). You have '+Math.floor(state.coins).toLocaleString()+' coins.';return;}
+    if(!address){$('wmsg').textContent='❌ Paste your USDT wallet address first.';return;}
+    $('wmsg').innerHTML='✅ Demo mode: withdraw would be sent for review.';return;
+  }
+  api('/api/withdraw',{network:network,address:address}).then(function(r){
+    if(r.body.user)applyUser(r.body.user);
+    if(r.body.withdraw)$('wmsg').innerHTML='✅ Withdraw request sent ('+r.body.withdraw.usdt+' USDT via '+r.body.withdraw.network+'). Payout is processed after review.';
+    else $('wmsg').textContent='❌ '+(r.body.error||'Withdraw failed');
+  }).catch(function(){$('wmsg').textContent='❌ Network error';});
+};
+render();
+})();
+</script>
+</body></html>
