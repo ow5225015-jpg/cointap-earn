@@ -13,8 +13,9 @@
  * Join-gate: users must join both Telegram channels (CHANNEL_MAIN +
  *   CHANNEL_PROOF) before earning/withdrawing; each join task pays +20 once.
  *
- * Store: JSON file with atomic writes (MVP). Swap `store` below for a real DB
- * (Turso/libSQL or Postgres) before scaling — see README "Scaling".
+ * Store: Turso/libSQL kv table holding the whole db as one JSON blob when
+ * TURSO_DATABASE_URL + TURSO_AUTH_TOKEN are set (survives redeploys on
+ * Render's ephemeral disk); otherwise a JSON file with atomic writes.
  */
 const http = require('http');
 const https = require('https');
@@ -43,6 +44,8 @@ const SUPPORT_USERNAME = 'samiix';
 const SUPPORT_LINK = 'https://t.me/' + SUPPORT_USERNAME;
 const PUBLIC_URL = String(process.env.PUBLIC_URL || 'https://cointap-earn.onrender.com').replace(/\/+$/, '');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
+const TURSO_DATABASE_URL = process.env.TURSO_DATABASE_URL || '';
+const TURSO_AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN || '';
 const PUBLIC_DIR = __dirname;
 
 const MAX_ADS_PER_DAY = 100;
@@ -219,39 +222,194 @@ function settleLeaderboard() {
   return paid;
 }
 
-// ---------- store (JSON file, atomic writes) ----------
+// ---------- store (Turso kv blob, or JSON file with atomic writes) ----------
+// With TURSO_DATABASE_URL + TURSO_AUTH_TOKEN set, the whole db lives as one
+// JSON blob in Turso table kv(k='db', v=<json>) via the libSQL HTTP pipeline
+// API (zero deps, global fetch). In-memory `db` stays the working copy and
+// every saveDb() persists the blob, debounced/coalesced, last-write-wins.
+// Without the env vars (local dev/tests) the original file store is used.
+// If Turso is configured but unreachable at startup, fall back to the file
+// store (store='file-fallback') so the bot still boots.
 let db = { users: {}, withdraws: [], ledger: [], meta: {} };
-function loadDb() {
+let store = 'file'; // 'turso' | 'file' | 'file-fallback'
+function normalizeDb(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('stored db is not an object');
+  }
+  db = Object.assign({ users: {}, withdraws: [], ledger: [], meta: {} }, parsed);
+  if (!db.users || typeof db.users !== 'object' || Array.isArray(db.users)) db.users = {};
+  if (!Array.isArray(db.withdraws)) db.withdraws = [];
+  if (!Array.isArray(db.ledger)) db.ledger = [];
+  if (!db.meta || typeof db.meta !== 'object' || Array.isArray(db.meta)) db.meta = {};
+}
+function loadDbFile() {
   try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') db = Object.assign(db, parsed);
+    normalizeDb(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
   } catch (e) {
     if (e.code !== 'ENOENT') console.error('db load error:', e.message);
   }
 }
-let saveTimer = null;
-function saveDb() {
-  // Debounced atomic write: write temp file in same dir, then rename.
-  if (saveTimer) return;
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    try {
-      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-      const tmp = DATA_FILE + '.tmp-' + process.pid;
-      fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-      fs.renameSync(tmp, DATA_FILE);
-    } catch (e) { console.error('db save error:', e.message); }
-  }, 50);
-}
-function saveDbSync() {
-  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+function writeDbFile() {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
   const tmp = DATA_FILE + '.tmp-' + process.pid;
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
   fs.renameSync(tmp, DATA_FILE);
 }
-loadDb();
+
+// ----- Turso / libSQL HTTP pipeline -----
+function tursoBaseUrl() {
+  return String(TURSO_DATABASE_URL).trim()
+    .replace(/^libsql:\/\//i, 'https://')
+    .replace(/^wss:\/\//i, 'https://')
+    .replace(/\/+$/, '');
+}
+function tursoTextArg(value) { return { type: 'text', value: String(value) }; }
+// POST {base}/v2/pipeline. Returns the results array; throws on HTTP error,
+// timeout, or any per-request error result. Never logs the auth token.
+async function tursoPipeline(requests, timeoutMs) {
+  if (typeof fetch !== 'function') throw new Error('global fetch unavailable (need Node >= 18)');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs || 10000);
+  let resp;
+  try {
+    resp = await fetch(tursoBaseUrl() + '/v2/pipeline', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + TURSO_AUTH_TOKEN,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ requests: requests.concat([{ type: 'close' }]) }),
+      signal: controller.signal,
+    });
+  } catch (e) {
+    throw new Error(e && e.name === 'AbortError'
+      ? 'turso request timed out' : 'turso request failed: ' + (e && e.message));
+  } finally {
+    clearTimeout(timer);
+  }
+  const text = await resp.text();
+  let data = null;
+  try { data = JSON.parse(text); } catch (e) { /* handled below */ }
+  if (!resp.ok) {
+    throw new Error('turso HTTP ' + resp.status + (text ? ': ' + text.slice(0, 200) : ''));
+  }
+  if (!data || !Array.isArray(data.results)) throw new Error('turso: malformed pipeline response');
+  for (const r of data.results) {
+    if (r && r.type === 'error') {
+      throw new Error('turso SQL error: ' + ((r.error && r.error.message) || 'unknown'));
+    }
+  }
+  return data.results;
+}
+function tursoUpsertBlob(blob) {
+  return tursoPipeline([{
+    type: 'execute',
+    stmt: {
+      sql: 'INSERT INTO kv (k, v) VALUES (?, ?) ' +
+        'ON CONFLICT(k) DO UPDATE SET v = excluded.v',
+      args: [tursoTextArg('db'), tursoTextArg(blob)],
+    },
+  }], 10000);
+}
+// Coalesced async persist: mutations during an in-flight write just set
+// tursoDirty again and the loop writes the newest blob next (last-write-wins).
+let tursoDirty = false;
+let tursoWritePromise = null;
+function flushTurso() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  if (tursoWritePromise) return tursoWritePromise;
+  if (!tursoDirty) return Promise.resolve(true);
+  tursoWritePromise = (async () => {
+    let ok = true;
+    try {
+      while (tursoDirty) {
+        tursoDirty = false;
+        const blob = JSON.stringify(db);
+        try {
+          await tursoUpsertBlob(blob);
+        } catch (e1) {
+          console.error('turso save error (retrying once):', e1.message);
+          try {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            await tursoUpsertBlob(JSON.stringify(db)); // newest state on retry
+          } catch (e2) {
+            console.error('turso save error (giving up until next save):', e2.message);
+            tursoDirty = true; // next saveDb()/shutdown flush retries
+            ok = false;
+            break;
+          }
+        }
+      }
+    } finally {
+      tursoWritePromise = null;
+    }
+    return ok;
+  })();
+  return tursoWritePromise;
+}
+async function initStore() {
+  if (!TURSO_DATABASE_URL || !TURSO_AUTH_TOKEN) {
+    store = 'file';
+    loadDbFile();
+    return;
+  }
+  try {
+    const results = await tursoPipeline([
+      { type: 'execute', stmt: { sql: 'CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)', args: [] } },
+      { type: 'execute', stmt: { sql: 'SELECT v FROM kv WHERE k = ?', args: [tursoTextArg('db')] } },
+    ], 10000);
+    const rows = (results[1] && results[1].response && results[1].response.result &&
+      results[1].response.result.rows) || [];
+    const cell = rows.length && rows[0] && rows[0][0];
+    const blob = cell && cell.value != null ? String(cell.value) : null;
+    store = 'turso';
+    if (blob) {
+      normalizeDb(JSON.parse(blob));
+      console.log('  store: turso (loaded db blob, ' +
+        Object.keys(db.users).length + ' users)');
+    } else {
+      // First run against an empty Turso db: seed from the local file if one
+      // exists (preserves balances from the pre-Turso deploy), then persist.
+      loadDbFile();
+      console.log('  store: turso (empty; seeding from file, ' +
+        Object.keys(db.users).length + ' users)');
+      tursoDirty = true;
+      await flushTurso();
+    }
+  } catch (e) {
+    console.error('turso load failed, falling back to file store:', e.message);
+    store = 'file-fallback';
+    db = { users: {}, withdraws: [], ledger: [], meta: {} };
+    loadDbFile();
+  }
+}
+
+let saveTimer = null;
+function saveDb() {
+  if (store === 'turso') {
+    tursoDirty = true;
+    if (saveTimer || tursoWritePromise) return; // flush loop picks up latest
+    saveTimer = setTimeout(() => { saveTimer = null; flushTurso(); }, 50);
+    return;
+  }
+  // Debounced atomic write: write temp file in same dir, then rename.
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try { writeDbFile(); } catch (e) { console.error('db save error:', e.message); }
+  }, 50);
+}
+function saveDbSync() {
+  if (store === 'turso') {
+    // No sync HTTP: mark dirty and hand back the flush promise (shutdown
+    // handler awaits it with a timeout).
+    tursoDirty = true;
+    return flushTurso();
+  }
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  writeDbFile();
+  return Promise.resolve(true);
+}
 
 // ---------- helpers ----------
 const todayUTC = () => new Date().toISOString().slice(0, 10);
@@ -715,7 +873,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return sendJson(res, 204, {});
 
   try {
-    if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
+    if (pathname === '/healthz') return sendJson(res, 200, { ok: true, store });
 
     if (pathname === '/api/config' && req.method === 'GET') {
       return sendJson(res, 200, {
@@ -1096,16 +1254,37 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log('CoinTap Earn server listening on :' + PORT);
-  console.log('  dev auth:', ALLOW_DEV_AUTH ? 'ON (ALLOW_DEV_AUTH=1) — never in production' : 'off');
-  console.log('  bot token:', BOT_TOKEN ? 'set' : 'MISSING (set BOT_TOKEN)');
-  console.log('  adsgram block:', ADSGRAM_BLOCK_ID || 'not set (simulated ads)');
-  console.log('  channels (join-gate): @' + CHANNEL_MAIN + ' + @' + CHANNEL_PROOF +
-    ' (bot must be admin in both)');
-  console.log('  data file:', DATA_FILE);
-  try { settleLeaderboard(); } catch (e) { console.error('leaderboard settle error:', e.message); }
-  setupBotWebhook().catch((e) => console.error('webhook setup error:', e.message));
+// Only start listening after the initial store load attempt, so no request
+// can be served (or overwrite Turso) from an unloaded empty db.
+initStore().catch((e) => {
+  console.error('store init error, continuing with file store:', e.message);
+  if (store === 'turso') store = 'file-fallback';
+  loadDbFile();
+}).then(() => {
+  server.listen(PORT, () => {
+    console.log('CoinTap Earn server listening on :' + PORT);
+    console.log('  dev auth:', ALLOW_DEV_AUTH ? 'ON (ALLOW_DEV_AUTH=1) — never in production' : 'off');
+    console.log('  bot token:', BOT_TOKEN ? 'set' : 'MISSING (set BOT_TOKEN)');
+    console.log('  adsgram block:', ADSGRAM_BLOCK_ID || 'not set (simulated ads)');
+    console.log('  channels (join-gate): @' + CHANNEL_MAIN + ' + @' + CHANNEL_PROOF +
+      ' (bot must be admin in both)');
+    console.log('  store:', store, store === 'turso' ? '(Turso kv blob)' : '(' + DATA_FILE + ')');
+    try { settleLeaderboard(); } catch (e) { console.error('leaderboard settle error:', e.message); }
+    setupBotWebhook().catch((e) => console.error('webhook setup error:', e.message));
+  });
 });
-process.on('SIGTERM', () => { saveDbSync(); process.exit(0); });
-process.on('SIGINT', () => { saveDbSync(); process.exit(0); });
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try {
+    // Flush pending writes; Turso flush is async so cap the wait at 5s.
+    await Promise.race([
+      Promise.resolve(saveDbSync()),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]);
+  } catch (e) { console.error('db save on shutdown error:', e.message); }
+  process.exit(0);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
