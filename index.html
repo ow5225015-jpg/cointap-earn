@@ -464,7 +464,20 @@ select option{background:#1c0a4e}
   </div>
 </div>
 
-<!-- BANNED -->
+<!-- WITHDRAW GATES -->
+<div class="overlay hidden" id="balance-gate">
+  <div class="sheet">
+    <h2>Reach 1 USDT first (1000 coins)</h2>
+    <p>You have <b id="balance-gate-count">0 coins</b> — <span id="balance-gate-remaining">1000 coins to go</span>.</p>
+    <div class="progwrap">
+      <div class="proghead"><span>Balance</span><span id="balance-gate-label">0 / 1,000</span></div>
+      <div class="prog"><i id="balance-gate-prog"></i></div>
+    </div>
+    <button class="btn btn-main" id="balance-gate-watch" style="margin-top:18px">Watch ads</button>
+    <button class="btn" id="balance-gate-close" style="margin-top:10px">Close</button>
+  </div>
+</div>
+
 <div class="overlay hidden" id="invite-gate">
   <div class="sheet">
     <h2>Invite 10 active friends to withdraw</h2>
@@ -821,13 +834,24 @@ function showInviteGate(af,req){
 $('invite-gate-close').onclick=function(){$('invite-gate').classList.add('hidden');};
 $('invite-gate').onclick=function(e){if(e.target===this)this.classList.add('hidden');};
 $('invite-gate-invite').onclick=function(){$('invite-gate').classList.add('hidden');goPage('invite');};
+function showBalanceGate(){
+  var coins=Math.max(0,state.coins||0);
+  $('balance-gate-count').textContent=fmt(coins)+' coins';
+  $('balance-gate-remaining').textContent=fmt(Math.max(0,1000-coins))+' coins to go';
+  $('balance-gate-label').textContent=fmt(Math.min(coins,1000))+' / 1,000';
+  $('balance-gate-prog').style.width=Math.min(100,coins/1000*100)+'%';
+  $('balance-gate').classList.remove('hidden');
+}
+$('balance-gate-close').onclick=function(){$('balance-gate').classList.add('hidden');};
+$('balance-gate').onclick=function(e){if(e.target===this)this.classList.add('hidden');};
+$('balance-gate-watch').onclick=function(){$('balance-gate').classList.add('hidden');goPage('home');};
 $('withdraw').onclick=function(){
   haptic();
-  if(state.coins>=1000&&(state.activeFriends||0)<(state.withdrawInviteRequired||10)){showInviteGate();return;}
+  if(state.coins<1000){showBalanceGate();return;}
+  if((state.activeFriends||0)<(state.withdrawInviteRequired||10)){showInviteGate();return;}
   var network=$('net').value,address=$('addr').value.trim();
   var amount=parseInt($('amount').value,10);
   if(!apiMode){
-    if(state.coins<1000){$('wmsg').innerHTML='You need <b>1,000 coins</b> (1 USDT) to withdraw. You have '+fmt(state.coins)+' coins.';return;}
     if(!address){$('wmsg').textContent='Paste your USDT wallet address first.';return;}
     if(amount&&amount<1000){$('wmsg').textContent='Minimum withdraw is 1,000 coins (1 USDT).';return;}
     $('wmsg').textContent='Withdraw request sent for review.';return;
