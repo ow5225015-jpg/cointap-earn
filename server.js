@@ -4,14 +4,14 @@
  * Zero npm dependencies: Node built-ins only (http, crypto, fs, path, url).
  *
  * Economy (agreed, honest rates — do not inflate):
- *   max 50 rewarded ads / user / day, 1 ad = 1 coin, 1000 coins = 1 USDT,
- *   withdraw min 1000 coins via USDT TON / BEP20 / TRC20, daily check-in +4,
- *   Arrow level clear +2, referral = 10% of friend's coin earnings forever
- *   (VIP-boosted to 15%) + 50 coin bonus when a friend becomes ACTIVE
- *   (joined both channels + watched 20 ads). Daily mining 5..500 coins by
+ *   max 50 rewarded ads / user / day, 1 ad = 2 coins, 1000 coins = 1 USDT,
+ *   withdraw min 1000 coins via USDT TON / BEP20 / TRC20, daily check-in +8,
+ *   Arrow level clear +4, referral = 10% of friend's coin earnings forever
+ *   (VIP-boosted to 15%) + 100 coin bonus when a friend becomes ACTIVE
+ *   (joined both channels + watched 20 ads). Daily mining 10..1000 coins by
  *   VIP level, VIP earned by active friends only (VIP20 = 700). No user fees.
  * Join-gate: users must join both Telegram channels (CHANNEL_MAIN +
- *   CHANNEL_PROOF) before earning/withdrawing; each join task pays +10 once.
+ *   CHANNEL_PROOF) before earning/withdrawing; each join task pays +20 once.
  *
  * Store: JSON file with atomic writes (MVP). Swap `store` below for a real DB
  * (Turso/libSQL or Postgres) before scaling — see README "Scaling".
@@ -44,15 +44,15 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json
 const PUBLIC_DIR = __dirname;
 
 const MAX_ADS_PER_DAY = 50;
-const COINS_PER_AD = 1;
-const CHECKIN_COINS = 4;
-const LEVEL_COINS = 2;
+const COINS_PER_AD = 2;
+const CHECKIN_COINS = 8;
+const LEVEL_COINS = 4;
 const MAX_LEVEL_CREDITS_PER_DAY = 50;
 const REFERRAL_RATE = 0.10;          // 10% of friend's earnings, forever
-const REFERRAL_BONUS_COINS = 50;     // when friend becomes ACTIVE (both channels + 20 ads)
+const REFERRAL_BONUS_COINS = 100;     // when friend becomes ACTIVE (both channels + 20 ads)
 const REFERRAL_BONUS_ADS = 20;
 const WITHDRAW_MIN_COINS = 1000;     // = 1 USDT
-const JOIN_TASK_COINS = 10;          // per channel join task, once each
+const JOIN_TASK_COINS = 20;          // per channel join task, once each
 const AD_COOLDOWN_MS = (parseFloat(process.env.AD_COOLDOWN_SECONDS || '25')) * 1000;
 const LEVEL_COOLDOWN_MS = 20 * 1000;
 const INITDATA_MAX_AGE_S = 24 * 60 * 60;
@@ -60,9 +60,9 @@ const INITDATA_MAX_AGE_S = 24 * 60 * 60;
 // no guaranteed USDT mining). Active friend = invited by you, joined BOTH
 // channels and watched >= 20 ads. Computed dynamically from db.users so the
 // count can never drift from a stored counter. VIP20 = 700 active friends,
-// mining 500 coins/day (0.5 USDT); free mining 5 coins/day (0.005 USDT).
+// mining 1000 coins/day (1 USDT); free mining 10 coins/day (0.01 USDT).
 const VIP_THRESHOLDS = [0,1,2,3,5,8,12,18,25,35,50,70,95,125,165,215,280,360,450,550,700];
-const MINING_COINS_BY_VIP = [5,6,8,10,13,16,20,25,32,40,50,63,79,100,126,158,200,251,316,398,500];
+const MINING_COINS_BY_VIP = [10,12,16,20,26,32,40,50,64,80,100,126,158,200,252,316,400,502,632,796,1000];
 const VIP_MAX = 20;
 function isActiveFriend(f) {
   return !!(f && f.joinedMain && f.joinedProof && (f.totalAds || 0) >= REFERRAL_BONUS_ADS);
@@ -149,7 +149,7 @@ function getOrCreateUser(id, profile) {
       referralAcc: 0,         // fractional 10% accumulator (no rounding loss)
       referralEarned: 0,      // lifetime referral coins earned (incl. fractional)
       friends: 0,             // users who joined via this user's link
-      activeBonusPaid: false, // +50 active-friend bonus already paid to referrer
+      activeBonusPaid: false, // +100 active-friend bonus already paid to referrer
       joinedMain: false, joinedProof: false,     // channel membership (join-gate)
       claimedMain: false, claimedProof: false,   // join-task rewards claimed
       createdAt: nowISO(),
@@ -190,7 +190,7 @@ function creditCoins(u, amount, reason, payReferral) {
     }
   }
 }
-// +50 coins to the inviter the first time a friend becomes ACTIVE
+// +100 coins to the inviter the first time a friend becomes ACTIVE
 // (joined both channels + watched 20 ads). Once per friend, ever.
 // Called after ad crediting, join refresh and join-task claim so whichever
 // condition completes last triggers it. Returns true if paid now.
@@ -363,7 +363,7 @@ function creditAd(u, source) {
   u.adsToday += 1;
   u.totalAds += 1;
   creditCoins(u, COINS_PER_AD, 'ad_reward', true);
-  // Active-friend bonus: 20th ad may complete "active" -> inviter +50 once.
+  // Active-friend bonus: 20th ad may complete "active" -> inviter +100 once.
   const bonusPaidNow = maybeAwardActiveBonus(u);
   saveDb();
   return { credited: true, source, adsToday: u.adsToday, totalAds: u.totalAds, bonusPaidNow };
@@ -469,10 +469,10 @@ async function sendWelcome(chatId, firstName) {
   const text =
     '🪙 <b>Welcome to CoinTap Earn' + name + '!</b>\n\n' +
     'Watch ads, earn coins and withdraw real USDT.\n\n' +
-    '📺 1 ad = 1 coin (up to 50 ads/day)\n' +
+    '📺 1 ad = 2 coins (up to 50 ads/day)\n' +
     '💵 1000 coins = 1 USDT\n' +
-    '✅ Daily check-in: +4 coins\n' +
-    '👥 Invite friends: earn 10% of their earnings forever + 50 coins per active friend\n' +
+    '✅ Daily check-in: +8 coins\n' +
+    '👥 Invite friends: earn 10% of their earnings forever + 100 coins per active friend\n' +
     '🏦 Withdraw USDT via TON, BEP20 or TRC20\n\n' +
     'Tap <b>Open CoinTap Earn</b> below to start earning 👇';
   return tgApi('sendMessage', {
