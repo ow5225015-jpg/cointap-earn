@@ -607,8 +607,8 @@ $('watch').onclick=function(){
   // dedupes so the same view is never credited twice.
   if(config.adsgramBlockId&&window.Adsgram){
     try{
-      var controller=window.Adsgram.init({blockId:config.adsgramBlockId});
-      controller.show().then(claimAd).catch(function(){toast('Ad not completed');});
+      var controller=window.Adsgram.init({blockId:config.adsgramBlockId,debug:false});
+      controller.show().then(claimAd).catch(function(){toast('Ads are being activated — try again soon');});
       return;
     }catch(e){/* fall through to simulated */}
   }
