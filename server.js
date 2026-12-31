@@ -54,6 +54,19 @@ const JOIN_TASK_COINS = 10;          // per channel join task, once each
 const AD_COOLDOWN_MS = (parseFloat(process.env.AD_COOLDOWN_SECONDS || '25')) * 1000;
 const LEVEL_COOLDOWN_MS = 20 * 1000;
 const INITDATA_MAX_AGE_S = 24 * 60 * 60;
+// Honest Mining + VIP: VIP is EARNED by activity (never bought, no
+// guaranteed USDT mining). Points = totalAds + friends*25.
+const VIP_THRESHOLDS = [0,50,120,220,350,520,730,990,1300,1670,2100,2600,3180,3850,4620,5500,6500,7650,8950,10450,12200];
+const MINING_COINS_BY_VIP = [5,6,7,8,9,10,12,14,16,18,20,23,26,29,32,35,38,41,44,47,50];
+const VIP_MAX = 20;
+function vipPoints(u) { return (u.totalAds || 0) + (u.friends || 0) * 25; }
+function vipLevel(u) {
+  const pts = vipPoints(u);
+  let lvl = 0;
+  for (let n = 1; n <= VIP_MAX; n++) { if (pts >= VIP_THRESHOLDS[n]) lvl = n; else break; }
+  return lvl;
+}
+function referralRateFor(u) { return REFERRAL_RATE + vipLevel(u) * 0.0025; } // 10% -> 15% at VIP20
 
 // ---------- store (JSON file, atomic writes) ----------
 let db = { users: {}, withdraws: [], ledger: [] };
@@ -116,6 +129,7 @@ function getOrCreateUser(id, profile) {
       adsToday: 0, adsDate: todayUTC(), totalAds: 0, lastAdAt: 0,
       levelCreditsToday: 0, levelDate: todayUTC(), lastLevelAt: 0,
       lastCheckinDate: null,
+      lastMiningDate: null,   // daily mining claim (UTC date)
       referrerId: null,       // who invited this user
       referralAcc: 0,         // fractional 10% accumulator (no rounding loss)
       referralEarned: 0,      // lifetime referral coins earned (incl. fractional)
@@ -135,6 +149,7 @@ function getOrCreateUser(id, profile) {
   if (u.joinedProof === undefined) u.joinedProof = false;
   if (u.claimedMain === undefined) u.claimedMain = false;
   if (u.claimedProof === undefined) u.claimedProof = false;
+  if (u.lastMiningDate === undefined) u.lastMiningDate = null;
   return u;
 }
 function resetDaily(u) {
@@ -148,7 +163,7 @@ function creditCoins(u, amount, reason, payReferral) {
   ledger(u.id, amount, reason);
   if (payReferral && u.referrerId && db.users[u.referrerId]) {
     const ref = db.users[u.referrerId];
-    const share = amount * REFERRAL_RATE;
+    const share = amount * referralRateFor(ref); // referrer's VIP-boosted rate
     ref.referralAcc += share;
     ref.referralEarned += share;
     const whole = Math.floor(ref.referralAcc + 1e-9);
@@ -161,12 +176,18 @@ function creditCoins(u, amount, reason, payReferral) {
 }
 function publicUser(u) {
   resetDaily(u);
+  const vip = vipLevel(u);
   return {
     id: u.id, username: u.username, firstName: u.firstName,
     coins: u.coins, usdt: +(u.coins / 1000).toFixed(4),
     adsToday: u.adsToday, maxAdsPerDay: MAX_ADS_PER_DAY, totalAds: u.totalAds,
     friends: u.friends, referralEarned: +u.referralEarned.toFixed(2),
     checkedInToday: u.lastCheckinDate === todayUTC(),
+    vipLevel: vip, vipPoints: vipPoints(u),
+    nextVipPoints: vip >= VIP_MAX ? null : VIP_THRESHOLDS[vip + 1],
+    miningCoins: MINING_COINS_BY_VIP[vip],
+    minedToday: u.lastMiningDate === todayUTC(),
+    referralRate: +referralRateFor(u).toFixed(4),
     joinedMain: !!u.joinedMain, joinedProof: !!u.joinedProof,
     claimedMain: !!u.claimedMain, claimedProof: !!u.claimedProof,
     channels: CHANNELS, taskRewardCoins: JOIN_TASK_COINS,
@@ -235,7 +256,7 @@ function applyReferral(u, startParam) {
 // getChatMember to work reliably.
 function checkMembership(channelUsername, userId) {
   if (ALLOW_DEV_AUTH) return Promise.resolve(true); // never hard-block dev
-  if (!BOT_TOKEN) return Promise.resolve(null);
+  if (!BOT_TOKEN) return Promise.resolve({ ok: false, description: 'BOT_TOKEN not configured' });
   const pathQ = '/bot' + BOT_TOKEN + '/getChatMember?chat_id=' +
     encodeURIComponent('@' + channelUsername) + '&user_id=' + encodeURIComponent(userId);
   return new Promise((resolve) => {
@@ -259,8 +280,8 @@ function checkMembership(channelUsername, userId) {
         return resolve(null); // chat not found, bot not admin, rate limit, etc.
       });
     });
-    req.on('timeout', () => { req.destroy(); resolve(null); });
-    req.on('error', () => resolve(null));
+    req.on('timeout', () => { req.destroy(); resolve({ ok: false, description: 'network: timeout' }); });
+    req.on('error', (err) => resolve({ ok: false, description: 'network: ' + (err.code || err.message || 'error') }));
   });
 }
 // Recheck both channels live; update stored flags only on a definite answer.
@@ -403,12 +424,12 @@ function tgApi(method, payload) {
   return new Promise((resolve) => {
     const req = https.request({
       hostname: 'api.telegram.org', path: '/bot' + BOT_TOKEN + '/' + method,
-      method: 'POST', timeout: 8000,
+      method: 'POST', timeout: 15000,
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
     }, (resp) => {
       let data = '';
       resp.on('data', (c) => { data += c; if (data.length > 65536) req.destroy(); });
-      resp.on('end', () => { try { resolve(JSON.parse(data)); } catch (e) { resolve(null); } });
+      resp.on('end', () => { try { resolve(JSON.parse(data)); } catch (e) { resolve({ ok: false, description: 'network: bad response ' + resp.statusCode }); } });
     });
     req.on('timeout', () => { req.destroy(); resolve(null); });
     req.on('error', () => resolve(null));
@@ -438,13 +459,25 @@ async function sendWelcome(chatId, firstName) {
 }
 async function setupBotWebhook() {
   if (!BOT_TOKEN || ALLOW_DEV_AUTH) return;
-  const r = await tgApi('setWebhook', {
-    url: PUBLIC_URL + '/api/telegram-webhook',
-    secret_token: WEBHOOK_SECRET,
-    allowed_updates: ['message'],
-    drop_pending_updates: false,
-  });
-  console.log('  telegram webhook:', r && r.ok ? 'set' : 'FAILED ' + ((r && r.description) || 'no response'));
+  const me = await tgApi('getMe', {});
+  console.log('  telegram getMe:', me && me.ok
+    ? 'ok @' + ((me.result && me.result.username) || '?')
+    : 'FAILED ' + ((me && me.description) || 'no response'));
+  const delays = [5000, 10000, 20000, 40000, 60000];
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const r = await tgApi('setWebhook', {
+      url: PUBLIC_URL + '/api/telegram-webhook',
+      secret_token: WEBHOOK_SECRET,
+      allowed_updates: ['message'],
+      drop_pending_updates: false,
+    });
+    console.log('  telegram webhook attempt ' + attempt + '/6:',
+      r && r.ok ? 'set' : 'FAILED ' + ((r && r.description) || 'no response'));
+    if (r && r.ok) break;
+    if (attempt <= delays.length) {
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt - 1]));
+    }
+  }
   await tgApi('setMyCommands', { commands: [
     { command: 'start', description: 'Open CoinTap Earn and start earning' },
   ] });
@@ -471,6 +504,8 @@ const server = http.createServer(async (req, res) => {
           checkinCoins: CHECKIN_COINS, levelCoins: LEVEL_COINS,
           referralRate: REFERRAL_RATE, referralBonusCoins: REFERRAL_BONUS_COINS,
           joinTaskCoins: JOIN_TASK_COINS,
+          miningFreeCoins: MINING_COINS_BY_VIP[0],
+          miningMaxCoins: MINING_COINS_BY_VIP[VIP_MAX], vipMax: VIP_MAX,
         },
       });
     }
@@ -619,6 +654,18 @@ const server = http.createServer(async (req, res) => {
         creditCoins(u, CHECKIN_COINS, 'daily_checkin', true);
         saveDb();
         return sendJson(res, 200, { credited: true, coins: CHECKIN_COINS, user: publicUser(u) });
+      }
+      if (pathname === '/api/mining-claim') {
+        if (await enforceJoinGate(u, res)) return;
+        resetDaily(u);
+        if (u.lastMiningDate === todayUTC()) {
+          return sendJson(res, 409, { credited: false, reason: 'already_mined', user: publicUser(u) });
+        }
+        const amount = MINING_COINS_BY_VIP[vipLevel(u)];
+        u.lastMiningDate = todayUTC();
+        creditCoins(u, amount, 'daily_mining', true);
+        saveDb();
+        return sendJson(res, 200, { credited: true, coins: amount, user: publicUser(u) });
       }
       if (pathname === '/api/level-clear') {
         if (await enforceJoinGate(u, res)) return;

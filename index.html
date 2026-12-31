@@ -184,6 +184,31 @@ select option{background:#1c0a4e}
 .feat div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:12px 6px}
 .feat b{display:block;font-size:15px;color:#ffd93d}
 .feat span{font-size:10.5px;color:#bdb1ef;font-weight:700;line-height:1.35;display:block;margin-top:3px}
+
+.mining{position:relative;overflow:hidden;cursor:pointer}
+.mining:before{content:"";position:absolute;width:190px;height:190px;border-radius:50%;left:-70px;top:-90px;
+  background:radial-gradient(circle,rgba(255,217,61,.35),transparent 70%);pointer-events:none}
+.minehead{display:flex;align-items:center;gap:14px;position:relative;z-index:1}
+.mineviz{position:relative;width:64px;height:64px;flex:none;display:flex;align-items:center;justify-content:center}
+.mineviz .ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,217,61,.55);animation:pulse 2.2s ease-out infinite}
+.mineviz .ring2{animation-delay:1.1s}
+@keyframes pulse{0%{transform:scale(.62);opacity:.9}100%{transform:scale(1.12);opacity:0}}
+.mineviz svg{width:46px;height:46px;animation:float 3.2s ease-in-out infinite;filter:drop-shadow(0 6px 14px rgba(245,166,35,.55))}
+.minefloat{position:absolute;right:-4px;top:-8px;font-size:11px;font-weight:900;color:#3dff9e;animation:riseup 2.6s ease-in-out infinite}
+@keyframes riseup{0%,100%{transform:translateY(2px);opacity:.55}50%{transform:translateY(-5px);opacity:1}}
+.vipbadge{flex:none;background:linear-gradient(92deg,#ffd93d,#f5a623);color:#4a2c00;border-radius:999px;
+  padding:5px 12px;font-weight:900;font-size:12px;box-shadow:0 6px 16px rgba(245,166,35,.4);white-space:nowrap}
+.btn-gold{background:linear-gradient(92deg,#ffe98a,#ffd93d 45%,#f5a623);color:#4a2c00;
+  box-shadow:0 12px 28px rgba(245,166,35,.42),inset 0 1px 0 rgba(255,255,255,.6)}
+.minenote{text-align:center;font-size:12px;color:#bdb1ef;margin-top:9px;position:relative;z-index:1}
+.viptable{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0 14px}
+.viptable th{color:#bdb1ef;font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;padding:7px 6px;text-align:right}
+.viptable th:first-child{text-align:left}
+.viptable td{padding:7px 6px;text-align:right;border-top:1px solid rgba(255,255,255,.09);color:#e6deff;font-weight:700}
+.viptable td:first-child{text-align:left;font-weight:900}
+.viptable tr.cur td{background:rgba(255,217,61,.14);color:#ffe98a}
+.viptable tr.cur td:first-child{border-radius:10px 0 0 10px}
+.viptable tr.cur td:last-child{border-radius:0 10px 10px 0}
 </style>
 </head>
 <body>
@@ -222,6 +247,26 @@ select option{background:#1c0a4e}
         <div class="stat"><b class="cyan" id="stat-ads">0</b><span>Ads today</span></div>
         <div class="stat"><b class="gold" id="stat-friends">0</b><span>Friends</span></div>
         <div class="stat"><b class="green" id="stat-ref">0</b><span>Referral coins</span></div>
+      </div>
+
+      <div class="card mining" id="mining-card">
+        <div class="minehead">
+          <div class="mineviz"><span class="ring"></span><span class="ring ring2"></span>
+            <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="url(#cgm)"/><circle cx="50" cy="50" r="35" fill="none" stroke="#b96a00" stroke-width="3" opacity=".65"/><text x="50" y="66" text-anchor="middle" font-size="42" font-weight="900" fill="#8a4d00" font-family="Arial">C</text><defs><radialGradient id="cgm" cx="35%" cy="28%"><stop offset="0%" stop-color="#fff3b0"/><stop offset="55%" stop-color="#ffd93d"/><stop offset="100%" stop-color="#f5a623"/></radialGradient></defs></svg>
+            <span class="minefloat" id="mine-float">+5</span>
+          </div>
+          <div class="grow">
+            <div class="t" style="font-weight:900;font-size:16px">Daily Mining</div>
+            <div class="d" id="mine-amount">+5 coins/day (0.005 USDT)</div>
+          </div>
+          <span class="vipbadge" id="vip-badge">Free</span>
+        </div>
+        <div class="progwrap" style="margin-top:14px">
+          <div class="proghead"><span id="vip-prog-label">VIP progress</span><span id="vip-points">0 pts</span></div>
+          <div class="prog"><i id="vip-prog"></i></div>
+        </div>
+        <button class="btn btn-gold" id="mine-claim" style="margin-top:14px;padding:14px 18px;font-size:15.5px">Claim mining coins</button>
+        <div class="minenote" id="mine-note">Tap card to see all VIP levels — earned free, no payment</div>
       </div>
 
       <div class="card">
@@ -288,7 +333,7 @@ select option{background:#1c0a4e}
     <!-- INVITE -->
     <section id="page-invite" class="view hidden">
       <h2 class="sec">Invite friends</h2>
-      <p class="sub">Earn <b class="green">10% of everything your friends earn</b>, forever — plus a <b class="gold">+20 coin bonus</b> when a friend watches 20 ads.</p>
+      <p class="sub">Earn <b class="green"><span id="invite-rate">10%</span> of everything your friends earn</b>, forever — plus a <b class="gold">+20 coin bonus</b> when a friend watches 20 ads.</p>
       <div class="stats" style="grid-template-columns:1fr 1fr">
         <div class="stat"><b class="cyan" id="friends">0</b><span>Friends invited</span></div>
         <div class="stat"><b class="green" id="refearn">0 coins</b><span>Referral earned</span></div>
@@ -311,7 +356,7 @@ select option{background:#1c0a4e}
         <div class="steps">
           <div class="step"><div class="stepn">1</div><div><div class="t" style="font-weight:800;font-size:14px">Share your link</div><div class="d muted">Friends join CoinTap Earn through your link.</div></div></div>
           <div class="step"><div class="stepn">2</div><div><div class="t" style="font-weight:800;font-size:14px">Friends earn coins</div><div class="d muted">Ads, check-ins and tasks — up to 50 ads a day each.</div></div></div>
-          <div class="step"><div class="stepn">3</div><div><div class="t" style="font-weight:800;font-size:14px">You earn 10% forever</div><div class="d muted">100 active friends ≈ <b class="gold">500 coins/day</b> for you, plus +20 per friend who watches 20 ads.</div></div></div>
+          <div class="step"><div class="stepn">3</div><div><div class="t" style="font-weight:800;font-size:14px">You earn <span id="invite-rate2">10%</span> forever</div><div class="d muted">100 active friends ≈ <b class="gold">500 coins/day</b> for you, plus +20 per friend who watches 20 ads.</div></div></div>
         </div>
       </div>
     </section>
@@ -432,6 +477,18 @@ select option{background:#1c0a4e}
   </div>
 </div>
 
+<!-- VIP LEVELS -->
+<div class="overlay hidden" id="vip-sheet">
+  <div class="sheet">
+    <h2 style="margin-top:0">VIP levels</h2>
+    <p>VIP is earned by watching ads + inviting friends. No payment needed.<br>
+    Points = ads watched + 25 per friend.</p>
+    <table class="viptable"><thead><tr><th>Level</th><th>Points</th><th>Mining/day</th><th>Referral</th></tr></thead>
+    <tbody id="vip-table"></tbody></table>
+    <button class="btn btn-main" id="vip-close">Close</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -445,8 +502,11 @@ var preview=/[?&]preview=1\b/.test(location.search); // silent local preview
 var config={adsgramBlockId:null,botUsername:'CoinTapEarn11Bot',taskRewardCoins:10,
   channels:{main:{username:'CoinTapEarnOfficial',link:'https://t.me/CoinTapEarnOfficial'},
             proof:{username:'CoinTapPaymentProof',link:'https://t.me/CoinTapPaymentProof'}}};
+var VIP_THRESHOLDS=[0,50,120,220,350,520,730,990,1300,1670,2100,2600,3180,3850,4620,5500,6500,7650,8950,10450,12200];
+var MINING_COINS=[5,6,7,8,9,10,12,14,16,18,20,23,26,29,32,35,38,41,44,47,50];
 var state={coins:0,adsToday:0,totalAds:0,friends:0,referralEarned:0,inviteLink:'https://t.me/CoinTapEarn11Bot',checkedInToday:false,
-  joinedMain:false,joinedProof:false,claimedMain:false,claimedProof:false};
+  joinedMain:false,joinedProof:false,claimedMain:false,claimedProof:false,
+  vipLevel:0,vipPoints:0,nextVipPoints:50,miningCoins:5,minedToday:false,referralRate:0.10};
 var gateSkipped=false;
 if(tg){try{tg.ready();tg.expand();
   if(tg.setHeaderColor)tg.setHeaderColor('#1c0a4e');
@@ -477,7 +537,52 @@ function render(){
   $('checkin-state').textContent=state.checkedInToday?'Claimed today — come back tomorrow':'Tap to claim today\'s bonus';
   $('task-checkin').textContent=state.checkedInToday?'Claimed today':'Claim on the Home tab';
   if(state.inviteLink)$('link').value=state.inviteLink;
+  renderMining();
   renderTasks();
+}
+function vipName(n){return n>0?'VIP '+n:'Free';}
+function mineCountdown(){
+  var now=new Date(),mid=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1);
+  var s=Math.max(0,Math.floor((mid-now.getTime())/1000));
+  var h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;
+  return h+'h '+(m<10?'0':'')+m+'m '+(ss<10?'0':'')+ss+'s';
+}
+function renderMining(){
+  var vip=state.vipLevel||0,amt=state.miningCoins||MINING_COINS[vip]||5;
+  $('vip-badge').textContent=vipName(vip);
+  $('mine-amount').textContent='+'+amt+' coins/day ('+(amt/1000).toFixed(3)+' USDT)';
+  $('mine-float').textContent='+'+amt;
+  var pts=state.vipPoints||0,next=state.nextVipPoints;
+  $('vip-points').textContent=fmt(pts)+' pts';
+  if(next==null||vip>=20){
+    $('vip-prog-label').textContent='Max VIP reached';
+    $('vip-prog').style.width='100%';
+  }else{
+    var prev=VIP_THRESHOLDS[vip]||0;
+    $('vip-prog-label').textContent=fmt(Math.max(0,next-pts))+' pts to VIP '+(vip+1);
+    $('vip-prog').style.width=Math.min(100,Math.max(0,(pts-prev)/(next-prev)*100))+'%';
+  }
+  var btn=$('mine-claim');
+  if(state.minedToday){
+    btn.disabled=true;btn.textContent='Mined today \u2713 come back tomorrow';
+    $('mine-note').textContent='Next mining in '+mineCountdown();
+  }else{
+    btn.disabled=false;btn.textContent='Claim +'+amt+' mining coins';
+    $('mine-note').textContent='Tap card to see all VIP levels — earned free, no payment';
+  }
+  var pct=Math.round((state.referralRate||0.10)*10000)/100;
+  var pctTxt=(pct%1===0?pct.toFixed(0):pct)+'%';
+  if($('invite-rate'))$('invite-rate').textContent=pctTxt;
+  if($('invite-rate2'))$('invite-rate2').textContent=pctTxt;
+}
+setInterval(function(){if(state.minedToday)renderMining();},1000);
+function renderVipTable(){
+  var html='';
+  for(var n=0;n<=20;n++){
+    var rate=Math.round((0.10+n*0.0025)*10000)/100;
+    html+='<tr'+(n===(state.vipLevel||0)?' class="cur"':'')+'><td>'+vipName(n)+'</td><td>'+fmt(VIP_THRESHOLDS[n])+'</td><td>'+MINING_COINS[n]+' coins</td><td>'+(rate%1===0?rate.toFixed(0):rate)+'%</td></tr>';
+  }
+  $('vip-table').innerHTML=html;
 }
 function renderTasks(){
   [['main','claimedMain','joinedMain'],['proof','claimedProof','joinedProof']].forEach(function(t){
@@ -512,6 +617,10 @@ function applyUser(u){if(!u)return;state.coins=u.coins;state.adsToday=u.adsToday
   state.inviteLink=u.inviteLink;state.checkedInToday=u.checkedInToday;
   state.joinedMain=!!u.joinedMain;state.joinedProof=!!u.joinedProof;
   state.claimedMain=!!u.claimedMain;state.claimedProof=!!u.claimedProof;
+  state.vipLevel=u.vipLevel||0;state.vipPoints=u.vipPoints||0;
+  state.nextVipPoints=(u.nextVipPoints===undefined?50:u.nextVipPoints);
+  state.miningCoins=u.miningCoins||MINING_COINS[state.vipLevel]||5;
+  state.minedToday=!!u.minedToday;state.referralRate=u.referralRate||0.10;
   if(u.channels)config.channels=u.channels;
   if(u.taskRewardCoins)config.taskRewardCoins=u.taskRewardCoins;
   render();updateGate();}
@@ -613,6 +722,23 @@ $('watch').onclick=function(){
     }catch(e){/* fall through to simulated */}
   }
   simulatedAd(claimAd);
+};
+$('mining-card').onclick=function(){haptic();renderVipTable();$('vip-sheet').classList.remove('hidden');};
+$('vip-close').onclick=function(){$('vip-sheet').classList.add('hidden');};
+$('vip-sheet').onclick=function(e){if(e.target===this)this.classList.add('hidden');};
+$('mine-claim').onclick=function(e){
+  e.stopPropagation();haptic();
+  if(state.minedToday)return;
+  if(!apiMode){state.minedToday=true;state.coins+=state.miningCoins;render();
+    toast('+'+state.miningCoins+' mining coins');return;}
+  $('mine-claim').disabled=true;
+  api('/api/mining-claim').then(function(r){
+    if(r.body.user)applyUser(r.body.user);
+    if(r.body.error==='join_required'){updateGate();toast('Join both channels first');}
+    else if(r.body.credited)toast('+'+r.body.coins+' mining coins');
+    else toast('Already mined today');
+    renderMining();
+  }).catch(function(){toast('Network error');renderMining();});
 };
 $('checkin').onclick=function(){
   haptic();
