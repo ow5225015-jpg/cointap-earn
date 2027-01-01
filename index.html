@@ -613,8 +613,8 @@ function render(){
   var wreq=state.withdrawInviteRequired||10,waf=state.activeFriends||0;
   $('withdraw-unlock').textContent='Withdraw unlock: '+Math.min(waf,wreq)+'/'+wreq+' active friends'+(waf>=wreq?' \u2713':'');
   var full=state.adsToday>=MAXADS;
-  $('watch').disabled=full;
-  $('watch-label').textContent=full?'Daily limit reached — come back tomorrow':'Watch ad — earn 2 coins';
+  $('watch').disabled=full||window.__adLoading;
+  if(!window.__adLoading)$('watch-label').textContent=full?'Daily limit reached — come back tomorrow':'Watch ad — earn 2 coins';
   $('stat-ads').textContent=state.adsToday;
   $('stat-friends').textContent=state.friends;
   $('stat-ref').textContent=Math.round(state.referralEarned*100)/100;
@@ -779,7 +779,7 @@ fetch('/api/config').then(function(r){return r.json();}).then(function(c){
   if(c.taskRewardCoins)config.taskRewardCoins=c.taskRewardCoins;
   config.adsgramBlockId=c.adsgramBlockId;config.botUsername=c.botUsername;
   if(c.withdrawInviteRequired)state.withdrawInviteRequired=c.withdrawInviteRequired;
-  renderTasks();
+  renderTasks();preloadAdsgram();
 }).catch(function(){}).then(function(){refresh();loadLeaderboard();});
 
 /* Bottom navigation */
@@ -847,20 +847,39 @@ function claimTask(task){
 }
 $('claim-main').onclick=function(){claimTask('main');};
 $('claim-proof').onclick=function(){claimTask('proof');};
+var adController=null;
+function preloadAdsgram(){
+  if(!config.adsgramBlockId||!window.Adsgram||adController)return;
+  try{adController=window.Adsgram.init({blockId:config.adsgramBlockId,debug:false});}catch(e){adController=null;}
+}
+function setAdLoading(on){
+  window.__adLoading=on;
+  $('watch').disabled=on||state.adsToday>=MAXADS;
+  $('watch-label').textContent=on?'Loading ad\u2026 please wait':'Watch ad \u2014 earn 2 coins';
+}
+function showAdOnce(){
+  preloadAdsgram();
+  if(!adController)return Promise.reject(new Error('sdk'));
+  var shown;
+  try{shown=adController.show();}catch(e){return Promise.reject(e);}
+  return Promise.race([shown,new Promise(function(_,rej){
+    setTimeout(function(){rej(new Error('timeout'));},15000);})]);
+}
 $('watch').onclick=function(){
-  if(state.adsToday>=MAXADS)return;
+  if(state.adsToday>=MAXADS||window.__adLoading)return;
   haptic();
-  // Real Adsgram rewarded ad when a block id is configured on the server.
-  // Adsgram also fires the server Reward URL; the backend 25s cooldown
-  // dedupes so the same view is never credited twice.
-  if(config.adsgramBlockId&&window.Adsgram){
-    try{
-      var controller=window.Adsgram.init({blockId:config.adsgramBlockId,debug:false});
-      controller.show().then(claimAd).catch(function(){toast('Ads are being activated — try again soon');});
-      return;
-    }catch(e){/* fall through to simulated */}
+  if(!(config.adsgramBlockId&&window.Adsgram)){
+    if(apiMode){toast('Ad failed to load \u2014 tap Watch ad to retry');return;}
+    simulatedAd(claimAd);return;
   }
-  simulatedAd(claimAd);
+  setAdLoading(true);
+  showAdOnce().then(function(){setAdLoading(false);adController=null;preloadAdsgram();claimAd();})
+  .catch(function(){
+    adController=null; // fresh controller for the retry
+    showAdOnce().then(function(){setAdLoading(false);adController=null;preloadAdsgram();claimAd();})
+    .catch(function(){setAdLoading(false);adController=null;preloadAdsgram();
+      toast('Ad failed to load \u2014 check connection and tap Watch ad to retry');});
+  });
 };
 $('mining-card').onclick=function(){haptic();renderVipTable();$('vip-sheet').classList.remove('hidden');};
 $('vip-close').onclick=function(){$('vip-sheet').classList.add('hidden');};
